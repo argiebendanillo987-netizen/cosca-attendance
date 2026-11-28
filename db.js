@@ -46,10 +46,11 @@ const DB=(()=>{
    const{data,error}=await sb.auth.signInWithPassword({email,password:pw});
    if(error)return{error:/invalid login/i.test(error.message)?'Wrong email or password.':error.message};
    return load(data.user.id)},
-  async signUp(name,email,pw){
-   const{error}=await sb.auth.signUp({email,password:pw,options:{data:{full_name:name}}});
-   if(error)return{error:error.message};
-   await sb.auth.signOut();return{ok:true}},
+  async createTeacher(name,email,pw){
+   const{data,error}=await sb.functions.invoke('create-teacher',{body:{name,email,password:pw}});
+   if(error){let m=error.message;try{const b=await error.context.json();if(b.error)m=b.error}catch(e){}return{error:m}}
+   if(data&&data.error)return{error:data.error};
+   await refresh();return{ok:true}},
   async logout(){await sb.auth.signOut();me=null;cache={users:[],students:[],log:[]};try{localStorage.removeItem(SK)}catch(e){}},
   reload:()=>refresh(),
   users:()=>cache.users,students:()=>cache.students,log:()=>cache.log,
