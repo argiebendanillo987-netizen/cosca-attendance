@@ -14,13 +14,11 @@
  <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
  <h2>Colegio de Santa Catalina de Alejandria</h2><p>Attendance system · Dumaguete City</p></div>
  <div class="card" style="border-left-width:1px">
-  <input id="nm0" aria-label="Full name" placeholder="Full name" hidden>
   <label for="em">Email</label><input id="em" type="email" autocomplete="username" placeholder="name@school.edu">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   <button id="bLogin" style="width:100%">Log in</button>
   <p id="lerr" class="err" role="alert"></p>
-  <button id="bMode" class="ghost" style="width:100%;margin-bottom:8px">New teacher? Create an account</button>
-  <small class="mute">New accounts wait for the admin to approve them. The very first account created becomes the admin.</small>
+  <small class="mute">Accounts are created by the school admin. Ask the admin if you need one.</small>
  </div>
 </section>
 
@@ -35,7 +33,10 @@
   <h3 id="aCount">Students</h3><div id="aList"></div>
  </section>
  <section id="a-tea">
-  <h3>Teacher accounts</h3><p class="mute" style="margin:0 0 8px">Teachers create their own account on the login page. Approve them here.</p><div id="tList"></div>
+  <h3>Add teacher account</h3>
+  <input id="tn" placeholder="Full name"><input id="te" type="email" placeholder="Email"><input id="tp" type="password" placeholder="Temporary password (6+ characters)">
+  <button id="tAdd" style="width:100%">Create teacher account</button>
+  <h3>Teachers</h3><div id="tList"></div>
  </section>
 
  <section id="t-scan">
