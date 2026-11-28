@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Colegio de Santa Catalina de Alejandria</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="toast" role="status"></div>
+
+<section id="login" class="on">
+ <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
+ <h2>Colegio de Santa Catalina de Alejandria</h2><p>Attendance system · Dumaguete City</p></div>
+ <div class="card" style="border-left-width:1px">
+  <label for="em">Email</label><input id="em" type="email" autocomplete="username" placeholder="name@school.edu">
+  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+  <button id="bLogin" style="width:100%">Log in</button>
+  <p id="lerr" class="err" role="alert"></p>
+  <small class="mute">First time? Log in as admin@csca.edu with password admin123, then add teacher accounts.</small>
+ </div>
+</section>
+
+<div id="app" hidden>
+<header><img src="cosca-logo.jpg" alt="School seal"><div><h1>Colegio de Santa Catalina de Alejandria</h1></div>
+ <div class="who"><small id="who"></small><button class="sm ghost" id="out">Log out</button></div></header>
+<main>
+ <section id="a-stu">
+  <h3>Add student</h3>
+  <input id="an" placeholder="Full name"><div class="row"><input id="ano" placeholder="Student number"><input id="asec" placeholder="Section"></div>
+  <button id="aAdd" style="width:100%">Add to database</button>
+  <h3 id="aCount">Students</h3><div id="aList"></div>
+ </section>
+ <section id="a-tea">
+  <h3>Add teacher account</h3>
+  <input id="tn" placeholder="Full name"><input id="te" type="email" placeholder="Email"><input id="tp" type="password" placeholder="Temporary password">
+  <button id="tAdd" style="width:100%">Create teacher</button>
+  <h3>Teachers</h3><div id="tList"></div>
+ </section>
+
+ <section id="t-scan">
+  <div class="hero"><img id="seal" class="seal" src="assets/logo.png" alt="">
+  <h2>Take attendance</h2><p id="hint">Choose how students check in.</p></div>
+  <div class="row"><button id="bNfc">Tap NFC card</button><button id="bQr" class="ghost">Scan QR code</button></div>
+  <video id="vid" playsinline muted hidden></video>
+  <h3>Enter ID by hand</h3>
+  <div class="row"><input id="manual" placeholder="Student number"><button id="bMan" style="flex:0 0 90px;margin-bottom:10px">Mark</button></div>
+  <div id="lastBox"></div>
+ </section>
+ <section id="t-stu">
+  <h3>Class list</h3>
+  <p class="mute" style="margin:0 0 8px">Only the admin can link NFC cards.</p>
+  <input id="q" placeholder="Search name, student number or section">
+  <button id="bRoster" style="width:100%;margin-bottom:6px">Add students to my Google Sheet</button>
+  <div id="tStuList"></div>
+ </section>
+ <section id="t-log">
+  <h3>Attendance</h3><p id="sum" class="mute" style="margin:0"></p>
+  <div class="row" style="margin:12px 0"><button id="bCsv" class="ghost">Copy as CSV</button><button id="bClr" class="ghost">Clear log</button></div>
+  <div id="logList"></div>
+ </section>
+ <section id="t-sheet">
+  <h3>Google Sheets</h3><div id="sheetBox"></div>
+ </section>
+</main>
+<nav></nav>
+</div>
+
+<dialog id="ldlg"><b>Link NFC card</b><p>Hold a card to the back of the phone to link it to <b id="ln"></b>.</p><button id="lx" class="ghost">Cancel</button></dialog>
+<dialog id="dlg"><b id="dn"></b><br><div id="qrbox"></div><br><button id="dx">Close</button></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+</body></html>

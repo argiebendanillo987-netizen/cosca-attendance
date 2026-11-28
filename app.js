@@ -1,0 +1,144 @@
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const NAV={admin:[['a-stu','Students'],['a-tea','Teachers']],teacher:[['t-scan','Scan'],['t-stu','Students'],['t-log','Log'],['t-sheet','Sheets']]};
+const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
+let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
+
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
+
+/* ---------- login / navigation ---------- */
+async function doLogin(){
+ const u=await DB.login($('#em').value,$('#pw').value).catch(()=>null);
+ if(!u){$('#lerr').textContent='Wrong email or password.';return}
+ $('#lerr').textContent='';me=u;try{sessionStorage.setItem('csca.me',u.id)}catch(e){}enter()}
+function enter(){
+ $('#login').classList.remove('on');$('#app').hidden=false;$('#who').textContent=me.name+' · '+me.role;
+ $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'">'+n[1]+'</button>').join('');go(NAV[me.role][0][0])}
+function logout(){stopQr();me=null;try{sessionStorage.removeItem('csca.me')}catch(e){}$('#app').hidden=true;$('#login').classList.add('on');$('#pw').value=''}
+function go(id){
+ document.querySelectorAll('main section').forEach(e=>e.classList.toggle('on',e.id===id));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+ if(id!=='t-scan')stopQr();render()}
+function render(){if(me.role==='admin'){rStuAdmin();rTeachers()}else{rStuTeacher();rLog();rSheet()}}
+$('#bLogin').onclick=doLogin;$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#out').onclick=logout;
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+$('#dx').onclick=()=>$('#dlg').close();
+
+/* ---------- admin: students ---------- */
+$('#aAdd').onclick=()=>{
+ const name=$('#an').value.trim(),no=$('#ano').value.trim();
+ if(!name||!no)return toast('Enter a name and student number.');
+ if(!DB.addStudent({name,no,sec:$('#asec').value.trim()}))return toast('That student number already exists.');
+ ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student added to the database.',1)};
+function rStuAdmin(){const s=DB.students();$('#aCount').textContent='Students ('+s.length+')';
+ $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
+$('#aList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
+ if(a==='del'&&confirm('Remove '+s.name+' from the database?')){DB.removeStudent(s.id);rStuAdmin()}
+ if(a==='link')linkCard(s);
+ if(a==='unlink'&&confirm('Unlink the card of '+s.name+'?')){DB.updateStudent(s.id,{uid:''});rStuAdmin()}
+ if(a==='qr')showQr(s)};
+function showQr(s){$('#dn').textContent=s.name;$('#qrbox').innerHTML='';new QRCode($('#qrbox'),{text:s.token,width:200,height:200});$('#dlg').showModal()}
+/* Only the admin can write/link NFC cards */
+async function linkCard(s){$('#ln').textContent=s.name;$('#ldlg').showModal();
+ const ok=await startNfc(id=>{if(!id)return;const o=DB.students().find(x=>x.uid===id&&x.id!==s.id);
+  if(o)return toast('That card already belongs to '+o.name);
+  DB.updateStudent(s.id,{uid:id});stopNfc();$('#ldlg').close();rStuAdmin();toast('Card linked to '+s.name,1)});
+ if(!ok)$('#ldlg').close()}
+$('#lx').onclick=()=>{stopNfc();$('#ldlg').close()};
+
+/* ---------- admin: teachers ---------- */
+$('#tAdd').onclick=async()=>{
+ const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
+ if(!n||!m||p.length<6)return toast('Enter a name, an email and a password of 6+ characters.');
+ if(!await DB.addUser(n,m,p,'teacher'))return toast('That email already has an account.');
+ ['#tn','#te','#tp'].forEach(i=>$(i).value='');rTeachers();toast('Teacher account created.',1)};
+function rTeachers(){const t=DB.users().filter(u=>u.role==='teacher');
+ $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name)+(u.sheetId?'<span class="pill ok">Sheet connected</span>':'')+'</b><span>'+esc(u.email)+'</span><div class="row"><button class="sm ghost" data-id="'+u.id+'">Remove</button></div></div>').join(''):'<div class="empty">No teachers yet. Create an account above.</div>'}
+$('#tList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const u=DB.users().find(x=>x.id===b.dataset.id);
+ if(u&&confirm('Remove the account of '+u.name+'?')){DB.removeUser(u.id);rTeachers()}};
+
+/* ---------- teacher: class list ---------- */
+$('#q').oninput=rStuTeacher;
+function rStuTeacher(){const q=$('#q').value.toLowerCase(),s=DB.students().filter(x=>(x.name+x.no+(x.sec||'')).toLowerCase().includes(q));
+ $('#tStuList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm ghost" data-a="qr" data-id="'+x.id+'">Show QR</button></div></div>').join(''):'<div class="empty">No students found. The admin adds students to the database.</div>'}
+$('#tStuList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id);
+ if(b.dataset.a==='qr')showQr(s)};
+
+/* ---------- teacher: scanning ---------- */
+function onId(id,method){id=String(id).trim();if(!id)return;
+ if(linking){const o=DB.students().find(s=>s.uid===id&&s.id!==linking.id);
+  if(o)toast('That card belongs to '+o.name);else{DB.updateStudent(linking.id,{uid:id});toast('Card linked to '+linking.name,1)}
+  linking=null;$('#seal').classList.remove('live');$('#hint').textContent='Choose how students check in.';return}
+ const s=DB.students().find(x=>x.uid===id||x.token===id||x.no===id);
+ if(!s)return toast('Not in the database. Ask the admin to add this student.');
+ const now=Date.now();
+ if(DB.log().find(l=>l.tid===me.id&&l.no===s.no&&now-l.t<60000))return toast(s.name+' was just marked.');
+ DB.addLog({t:now,no:s.no,name:s.name,sec:s.sec,method,tid:me.id,synced:false});
+ $('#lastBox').innerHTML='<div class="card last"><b>'+esc(s.name)+' · Present</b><span>'+esc(s.sec||'')+' · '+fmt(now)+' · '+method+'</span></div>';
+ toast(s.name+' marked present',1);if(gtok&&me.sheetId)syncLog(true)}
+let nfcAbort=null;
+function stopNfc(){if(nfcAbort)nfcAbort.abort();nfcAbort=null;$('#seal').classList.remove('live')}
+async function startNfc(cb){
+ if(!('NDEFReader' in window)){toast('NFC is not available here. Use Android Chrome.');return false}
+ try{stopNfc();nfcAbort=new AbortController();const r=new NDEFReader();await r.scan({signal:nfcAbort.signal});$('#seal').classList.add('live');$('#hint').textContent='Hold a card to the back of the phone.';r.onreading=e=>cb(e.serialNumber||'');return true}catch(e){toast('NFC could not start. Check that NFC is on.');return false}}
+async function startQr(){stopQr();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera blocked. Allow camera access.')}
+ const v=$('#vid');v.srcObject=stream;v.hidden=false;await v.play();
+ const det='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ timer=setInterval(async()=>{if(v.readyState<2)return;let r=null;
+  if(det){const a=await det.detect(v).catch(()=>[]);r=a[0]&&a[0].rawValue}
+  else if(window.jsQR){cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),q=jsQR(d.data,d.width,d.height);r=q&&q.data}
+  if(r&&r!==lastQ){lastQ=r;onId(r,'QR');setTimeout(()=>lastQ='',3000)}},300)}
+function stopQr(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#vid').hidden=true}
+$('#bNfc').onclick=()=>startNfc(id=>onId(id,'NFC'));$('#bQr').onclick=startQr;
+$('#bMan').onclick=()=>{onId($('#manual').value,'Manual');$('#manual').value=''};
+
+/* ---------- teacher: log ---------- */
+const mine=()=>DB.log().filter(l=>l.tid===me.id);
+function rLog(){const L=mine(),day=new Date().toDateString(),n=L.filter(l=>new Date(l.t).toDateString()===day).length;
+ $('#sum').textContent=n+' present today · '+L.filter(l=>!l.synced).length+' not yet in Google Sheets';
+ $('#logList').innerHTML=L.length?L.slice(0,100).map(l=>'<div class="card"><b>'+esc(l.name)+'<span class="pill'+(l.method==='QR'?' q':'')+'">'+l.method+'</span>'+(l.synced?'<span class="pill ok">In sheet</span>':'')+'</b><span>'+esc(l.no)+' · '+fmt(l.t)+'</span></div>').join(''):'<div class="empty">No attendance yet. Scans appear here.</div>'}
+const rowOf=l=>{const t=new Date(l.t);return[t.toLocaleDateString(),t.toLocaleTimeString(),l.no,l.name,l.sec||'',l.method,'Present']};
+$('#bCsv').onclick=async()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',csv=[HEAD].concat(mine().map(rowOf)).map(r=>r.map(q).join(',')).join('\n');
+ try{await navigator.clipboard.writeText(csv);toast('CSV copied.',1)}catch(e){toast('Copy is blocked in this browser.')}};
+$('#bClr').onclick=()=>{if(mine().length&&confirm('Clear your attendance records?')){DB.clearLog(me.id);rLog()}};
+
+/* ---------- teacher: Google Sheets ---------- */
+function gAuth(){return new Promise((ok,no)=>{
+ if(typeof GOOGLE_CLIENT_ID==='undefined'||GOOGLE_CLIENT_ID.startsWith('YOUR_'))return no(new Error('Set GOOGLE_CLIENT_ID in config.js first.'));
+ if(!window.google||!google.accounts)return no(new Error('Google sign-in did not load. Check your internet.'));
+ gclient=gclient||google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>r.error?no(new Error('Google sign-in was cancelled.')):(gtok=r.access_token,ok())});
+ gclient.requestAccessToken()})}
+async function gapi(path,method,body){
+ const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets'+path,{method:method||'GET',headers:{Authorization:'Bearer '+gtok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ if(r.status===401){gtok=null;throw new Error('Google session expired. Try again.')}
+ if(!r.ok)throw new Error('Google error '+r.status+'. Make sure the Sheets API is enabled.');
+ return r.json()}
+const ensure=async()=>{if(!gtok)await gAuth()};
+async function connectSheet(){try{await gAuth();
+ const s=await gapi('','POST',{properties:{title:'CSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
+ await gapi('/'+s.spreadsheetId+'/values/Attendance!A1?valueInputOption=RAW','PUT',{values:[HEAD]});
+ DB.setSheet(me.id,s.spreadsheetId);toast('Sheet created in your Google Drive.',1);rSheet()}catch(e){toast(e.message)}}
+async function sendRoster(){
+ if(!me.sheetId){go('t-sheet');return toast('Connect Google Sheets first.')}
+ try{await ensure();const id=me.sheetId;
+  await gapi('/'+id+'/values/Roster!A:D:clear','POST',{});
+  const rows=[['Student ID','Name','Section','Card linked']].concat(DB.students().map(s=>[s.no,s.name,s.sec||'',s.uid?'Yes':'No']));
+  await gapi('/'+id+'/values/Roster!A1?valueInputOption=USER_ENTERED','PUT',{values:rows});
+  toast(rows.length-1+' students added to your sheet.',1)}catch(e){toast(e.message)}}
+async function syncLog(quiet){
+ const p=mine().filter(l=>!l.synced);if(!p.length){if(!quiet)toast('Everything is already in your sheet.',1);return}
+ try{await ensure();await gapi('/'+me.sheetId+'/values/Attendance!A:G:append?valueInputOption=USER_ENTERED','POST',{values:p.map(rowOf)});
+  DB.markSynced(p.map(l=>l.id));rLog();rSheet();if(!quiet)toast(p.length+' records added to your sheet.',1)}catch(e){if(!quiet)toast(e.message)}}
+function rSheet(){const n=mine().filter(l=>!l.synced).length;
+ $('#sheetBox').innerHTML=me.sheetId
+ ?'<div class="card last"><b>Connected</b><span>'+n+' records waiting to sync</span></div><button id="s1" style="width:100%;margin-bottom:10px">Add students to my sheet</button><button id="s2" class="ghost" style="width:100%;margin-bottom:10px">Sync attendance now</button><a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/'+me.sheetId+'">Open my sheet</a><button id="s3" class="sm ghost">Disconnect</button>'
+ :'<div class="card"><b>Not connected</b><span>Connect to create an attendance sheet in your Google Drive. The app only sees files it creates.</span></div><button id="s0" style="width:100%">Connect Google Sheets</button>';
+ const b=id=>$(id);if(b('#s0'))b('#s0').onclick=connectSheet;if(b('#s1'))b('#s1').onclick=sendRoster;if(b('#s2'))b('#s2').onclick=()=>syncLog(false);
+ if(b('#s3'))b('#s3').onclick=()=>{if(confirm('Disconnect this sheet? Your records stay in the database.')){DB.setSheet(me.id,'');gtok=null;rSheet()}}}
+$('#bRoster').onclick=sendRoster;
+
+/* ---------- start ---------- */
+(async()=>{await DB.init();let id=null;try{id=sessionStorage.getItem('csca.me')}catch(e){}
+ const u=id&&DB.users().find(x=>x.id===id);if(u){me=u;enter()}})();
