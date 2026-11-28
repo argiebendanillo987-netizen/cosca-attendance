@@ -47,7 +47,7 @@ const DB=(()=>{
    if(error)return{error:/invalid login/i.test(error.message)?'Wrong email or password.':error.message};
    return load(data.user.id)},
   async createTeacher(name,email,pw){
-   const{data,error}=await sb.functions.invoke('create-teacher',{body:{name,email,password:pw}});
+   const{data,error}=await sb.functions.invoke('swift-task',{body:{name,email,password:pw}});
    if(error){let m=error.message;try{const b=await error.context.json();if(b.error)m=b.error}catch(e){}return{error:m}}
    if(data&&data.error)return{error:data.error};
    await refresh();return{ok:true}},
