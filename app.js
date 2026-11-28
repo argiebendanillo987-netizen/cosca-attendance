@@ -5,6 +5,7 @@ const NAV={admin:[['a-stu','Students'],['a-tea','Teachers']],teacher:[['t-scan',
 const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
 let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 
+let initErr='';
 function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
 
 /* ---------- login / navigation ---------- */
@@ -13,7 +14,7 @@ async function doLogin(){
  if(!em||!pw){$('#lerr').textContent='Enter your email and password.';return}
  $('#lerr').textContent='';
  try{const r=await DB.login(em,pw);if(r.error){$('#lerr').textContent=r.error;return}me=r.user;enter()}
- catch(e){$('#lerr').textContent='Could not connect. Check your internet.'}}
+ catch(e){$('#lerr').textContent=initErr||('Error: '+((e&&e.message)||e))}}
 function enter(){
  $('#login').classList.remove('on');$('#app').hidden=false;$('#who').textContent=me.name+' · '+me.role;
  $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'">'+n[1]+'</button>').join('');go(NAV[me.role][0][0])}
@@ -147,4 +148,4 @@ function rSheet(){const n=mine().filter(l=>!l.synced).length;
 $('#bRoster').onclick=sendRoster;
 
 /* ---------- start ---------- */
-(async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){$('#lerr').textContent=e.message}})();
+(async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
