@@ -4,6 +4,9 @@
 <title>Colegio de Santa Catalina de Alejandria</title>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d4141c">
+<link rel="icon" href="icon-192.png">
 </head><body>
 <div id="toast" role="status"></div>
 
@@ -11,11 +14,13 @@
  <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
  <h2>Colegio de Santa Catalina de Alejandria</h2><p>Attendance system · Dumaguete City</p></div>
  <div class="card" style="border-left-width:1px">
+  <input id="nm0" aria-label="Full name" placeholder="Full name" hidden>
   <label for="em">Email</label><input id="em" type="email" autocomplete="username" placeholder="name@school.edu">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   <button id="bLogin" style="width:100%">Log in</button>
   <p id="lerr" class="err" role="alert"></p>
-  <small class="mute">Log in as teacher's account.</small>
+  <button id="bMode" class="ghost" style="width:100%;margin-bottom:8px">New teacher? Create an account</button>
+  <small class="mute">New accounts wait for the admin to approve them. The very first account created becomes the admin.</small>
  </div>
 </section>
 
@@ -30,14 +35,11 @@
   <h3 id="aCount">Students</h3><div id="aList"></div>
  </section>
  <section id="a-tea">
-  <h3>Add teacher account</h3>
-  <input id="tn" placeholder="Full name"><input id="te" type="email" placeholder="Email"><input id="tp" type="password" placeholder="Temporary password">
-  <button id="tAdd" style="width:100%">Create teacher</button>
-  <h3>Teachers</h3><div id="tList"></div>
+  <h3>Teacher accounts</h3><p class="mute" style="margin:0 0 8px">Teachers create their own account on the login page. Approve them here.</p><div id="tList"></div>
  </section>
 
  <section id="t-scan">
-  <div class="hero"><img id="seal" class="seal" src="assets/logo.png" alt="">
+  <div class="hero"><img id="seal" class="seal" src="cosca-logo.jpg" alt="">
   <h2>Take attendance</h2><p id="hint">Choose how students check in.</p></div>
   <div class="row"><button id="bNfc">Tap NFC card</button><button id="bQr" class="ghost">Scan QR code</button></div>
   <video id="vid" playsinline muted hidden></video>
@@ -54,7 +56,7 @@
  </section>
  <section id="t-log">
   <h3>Attendance</h3><p id="sum" class="mute" style="margin:0"></p>
-  <div class="row" style="margin:12px 0"><button id="bCsv" class="ghost">Copy as CSV</button><button id="bClr" class="ghost">Clear log</button></div>
+  <div class="row" style="margin:12px 0"><button id="bCsv" class="ghost">Copy as CSV</button></div>
   <div id="logList"></div>
  </section>
  <section id="t-sheet">
@@ -69,7 +71,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="db.js"></script>
 <script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
 </body></html>
