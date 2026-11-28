@@ -6,7 +6,7 @@ const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
 let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 
 let initErr='';
-function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ok?3000:9000)}
 
 /* ---------- login / navigation ---------- */
 async function doLogin(){
