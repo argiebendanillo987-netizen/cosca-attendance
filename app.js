@@ -8,21 +8,12 @@ let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
 
 /* ---------- login / navigation ---------- */
-let signup=false;
-function setMode(on){signup=on;$('#nm0').hidden=!on;$('#bLogin').textContent=on?'Create account':'Log in';$('#bMode').textContent=on?'Back to log in':'New teacher? Create an account';$('#lerr').textContent=''}
-$('#bMode').onclick=()=>setMode(!signup);
 async function doLogin(){
  const em=$('#em').value.trim(),pw=$('#pw').value;
  if(!em||!pw){$('#lerr').textContent='Enter your email and password.';return}
  $('#lerr').textContent='';
- try{
-  if(signup){const n=$('#nm0').value.trim();
-   if(!n||pw.length<6){$('#lerr').textContent='Enter your name and a password of 6+ characters.';return}
-   const r=await DB.signUp(n,em,pw);if(r.error){$('#lerr').textContent=r.error;return}
-   setMode(false);toast('Account created. Wait for the admin to approve it, then log in.',1);return}
-  const r=await DB.login(em,pw);if(r.error){$('#lerr').textContent=r.error;return}
-  me=r.user;enter()
- }catch(e){$('#lerr').textContent='Could not connect. Check your internet.'}}
+ try{const r=await DB.login(em,pw);if(r.error){$('#lerr').textContent=r.error;return}me=r.user;enter()}
+ catch(e){$('#lerr').textContent='Could not connect. Check your internet.'}}
 function enter(){
  $('#login').classList.remove('on');$('#app').hidden=false;$('#who').textContent=me.name+' · '+me.role;
  $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'">'+n[1]+'</button>').join('');go(NAV[me.role][0][0])}
@@ -63,8 +54,15 @@ async function linkCard(s){$('#ln').textContent=s.name;$('#ldlg').showModal();
 $('#lx').onclick=()=>{stopNfc();$('#ldlg').close()};
 
 /* ---------- admin: teachers ---------- */
+$('#tAdd').onclick=async()=>{const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
+ if(!n||!m||p.length<6)return toast('Enter a name, an email and a password of 6+ characters.');
+ $('#tAdd').disabled=true;
+ try{const r=await DB.createTeacher(n,m,p);if(r.error)return toast(r.error);
+  ['#tn','#te','#tp'].forEach(i=>$(i).value='');rTeachers();toast('Teacher account created.',1)}
+ catch(e){toast('Could not create the account. Check your internet.')}
+ finally{$('#tAdd').disabled=false}};
 function rTeachers(){const t=DB.users().filter(u=>u.role!=='admin');
- $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(u.email)+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Teachers create their own account on the login page.</div>'}
+ $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(u.email)+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Create one above.</div>'}
 $('#tList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  try{await DB.setRole(b.dataset.id,b.dataset.r);rTeachers()}catch(err){toast(err.message||'Could not save.')}};
 
