@@ -8,55 +8,65 @@ let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
 
 /* ---------- login / navigation ---------- */
+let signup=false;
+function setMode(on){signup=on;$('#nm0').hidden=!on;$('#bLogin').textContent=on?'Create account':'Log in';$('#bMode').textContent=on?'Back to log in':'New teacher? Create an account';$('#lerr').textContent=''}
+$('#bMode').onclick=()=>setMode(!signup);
 async function doLogin(){
- const u=await DB.login($('#em').value,$('#pw').value).catch(()=>null);
- if(!u){$('#lerr').textContent='Wrong email or password.';return}
- $('#lerr').textContent='';me=u;try{sessionStorage.setItem('csca.me',u.id)}catch(e){}enter()}
+ const em=$('#em').value.trim(),pw=$('#pw').value;
+ if(!em||!pw){$('#lerr').textContent='Enter your email and password.';return}
+ $('#lerr').textContent='';
+ try{
+  if(signup){const n=$('#nm0').value.trim();
+   if(!n||pw.length<6){$('#lerr').textContent='Enter your name and a password of 6+ characters.';return}
+   const r=await DB.signUp(n,em,pw);if(r.error){$('#lerr').textContent=r.error;return}
+   setMode(false);toast('Account created. Wait for the admin to approve it, then log in.',1);return}
+  const r=await DB.login(em,pw);if(r.error){$('#lerr').textContent=r.error;return}
+  me=r.user;enter()
+ }catch(e){$('#lerr').textContent='Could not connect. Check your internet.'}}
 function enter(){
  $('#login').classList.remove('on');$('#app').hidden=false;$('#who').textContent=me.name+' · '+me.role;
  $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'">'+n[1]+'</button>').join('');go(NAV[me.role][0][0])}
-function logout(){stopQr();me=null;try{sessionStorage.removeItem('csca.me')}catch(e){}$('#app').hidden=true;$('#login').classList.add('on');$('#pw').value=''}
+function logout(){stopQr();me=null;DB.logout();$('#app').hidden=true;$('#login').classList.add('on');$('#pw').value=''}
 function go(id){
  document.querySelectorAll('main section').forEach(e=>e.classList.toggle('on',e.id===id));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
- if(id!=='t-scan')stopQr();render()}
+ if(id!=='t-scan')stopQr();render();DB.reload().then(render,()=>{})}
 function render(){if(me.role==='admin'){rStuAdmin();rTeachers()}else{rStuTeacher();rLog();rSheet()}}
 $('#bLogin').onclick=doLogin;$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#out').onclick=logout;
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('#dx').onclick=()=>$('#dlg').close();
 
 /* ---------- admin: students ---------- */
-$('#aAdd').onclick=()=>{
+$('#aAdd').onclick=async()=>{
  const name=$('#an').value.trim(),no=$('#ano').value.trim();
  if(!name||!no)return toast('Enter a name and student number.');
- if(!DB.addStudent({name,no,sec:$('#asec').value.trim()}))return toast('That student number already exists.');
- ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student added to the database.',1)};
+ try{if(!await DB.addStudent({name,no,sec:$('#asec').value.trim()}))return toast('That student number already exists.')}
+ catch(e){return toast('Could not save: '+(e.message||e))}
+ ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student saved to the database.',1)};
 function rStuAdmin(){const s=DB.students();$('#aCount').textContent='Students ('+s.length+')';
  $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
-$('#aList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
- if(a==='del'&&confirm('Remove '+s.name+' from the database?')){DB.removeStudent(s.id);rStuAdmin()}
+$('#aList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
+ try{
+  if(a==='del'&&confirm('Remove '+s.name+' from the database?')){await DB.removeStudent(s.id);rStuAdmin()}
+  if(a==='unlink'&&confirm('Unlink the card of '+s.name+'?')){await DB.updateStudent(s.id,{uid:''});rStuAdmin()}
+ }catch(err){toast(err.message||'Could not save.')}
  if(a==='link')linkCard(s);
- if(a==='unlink'&&confirm('Unlink the card of '+s.name+'?')){DB.updateStudent(s.id,{uid:''});rStuAdmin()}
  if(a==='qr')showQr(s)};
 function showQr(s){$('#dn').textContent=s.name;$('#qrbox').innerHTML='';new QRCode($('#qrbox'),{text:s.token,width:200,height:200});$('#dlg').showModal()}
 /* Only the admin can write/link NFC cards */
 async function linkCard(s){$('#ln').textContent=s.name;$('#ldlg').showModal();
- const ok=await startNfc(id=>{if(!id)return;const o=DB.students().find(x=>x.uid===id&&x.id!==s.id);
+ const ok=await startNfc(async id=>{if(!id)return;const o=DB.students().find(x=>x.uid===id&&x.id!==s.id);
   if(o)return toast('That card already belongs to '+o.name);
-  DB.updateStudent(s.id,{uid:id});stopNfc();$('#ldlg').close();rStuAdmin();toast('Card linked to '+s.name,1)});
+  try{await DB.updateStudent(s.id,{uid:id})}catch(err){return toast(err.message||'Could not save the card.')}
+  stopNfc();$('#ldlg').close();rStuAdmin();toast('Card linked to '+s.name,1)});
  if(!ok)$('#ldlg').close()}
 $('#lx').onclick=()=>{stopNfc();$('#ldlg').close()};
 
 /* ---------- admin: teachers ---------- */
-$('#tAdd').onclick=async()=>{
- const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
- if(!n||!m||p.length<6)return toast('Enter a name, an email and a password of 6+ characters.');
- if(!await DB.addUser(n,m,p,'teacher'))return toast('That email already has an account.');
- ['#tn','#te','#tp'].forEach(i=>$(i).value='');rTeachers();toast('Teacher account created.',1)};
-function rTeachers(){const t=DB.users().filter(u=>u.role==='teacher');
- $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name)+(u.sheetId?'<span class="pill ok">Sheet connected</span>':'')+'</b><span>'+esc(u.email)+'</span><div class="row"><button class="sm ghost" data-id="'+u.id+'">Remove</button></div></div>').join(''):'<div class="empty">No teachers yet. Create an account above.</div>'}
-$('#tList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const u=DB.users().find(x=>x.id===b.dataset.id);
- if(u&&confirm('Remove the account of '+u.name+'?')){DB.removeUser(u.id);rTeachers()}};
+function rTeachers(){const t=DB.users().filter(u=>u.role!=='admin');
+ $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(u.email)+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Teachers create their own account on the login page.</div>'}
+$('#tList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ try{await DB.setRole(b.dataset.id,b.dataset.r);rTeachers()}catch(err){toast(err.message||'Could not save.')}};
 
 /* ---------- teacher: class list ---------- */
 $('#q').oninput=rStuTeacher;
@@ -74,7 +84,7 @@ function onId(id,method){id=String(id).trim();if(!id)return;
  if(!s)return toast('Not in the database. Ask the admin to add this student.');
  const now=Date.now();
  if(DB.log().find(l=>l.tid===me.id&&l.no===s.no&&now-l.t<60000))return toast(s.name+' was just marked.');
- DB.addLog({t:now,no:s.no,name:s.name,sec:s.sec,method,tid:me.id,synced:false});
+ DB.addLog({sid:s.id,t:now,no:s.no,name:s.name,sec:s.sec,method,tid:me.id,synced:false});
  $('#lastBox').innerHTML='<div class="card last"><b>'+esc(s.name)+' · Present</b><span>'+esc(s.sec||'')+' · '+fmt(now)+' · '+method+'</span></div>';
  toast(s.name+' marked present',1);if(gtok&&me.sheetId)syncLog(true)}
 let nfcAbort=null;
@@ -102,7 +112,6 @@ function rLog(){const L=mine(),day=new Date().toDateString(),n=L.filter(l=>new D
 const rowOf=l=>{const t=new Date(l.t);return[t.toLocaleDateString(),t.toLocaleTimeString(),l.no,l.name,l.sec||'',l.method,'Present']};
 $('#bCsv').onclick=async()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',csv=[HEAD].concat(mine().map(rowOf)).map(r=>r.map(q).join(',')).join('\n');
  try{await navigator.clipboard.writeText(csv);toast('CSV copied.',1)}catch(e){toast('Copy is blocked in this browser.')}};
-$('#bClr').onclick=()=>{if(mine().length&&confirm('Clear your attendance records?')){DB.clearLog(me.id);rLog()}};
 
 /* ---------- teacher: Google Sheets ---------- */
 function gAuth(){return new Promise((ok,no)=>{
@@ -140,5 +149,4 @@ function rSheet(){const n=mine().filter(l=>!l.synced).length;
 $('#bRoster').onclick=sendRoster;
 
 /* ---------- start ---------- */
-(async()=>{await DB.init();let id=null;try{id=sessionStorage.getItem('csca.me')}catch(e){}
- const u=id&&DB.users().find(x=>x.id===id);if(u){me=u;enter()}})();
+(async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){$('#lerr').textContent=e.message}})();
