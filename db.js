@@ -1,22 +1,73 @@
-// Data layer. Right now it saves in the browser (localStorage) so the app runs without a server.
-// For real use, replace the body of each function with calls to Supabase, Firebase or your own API.
+// Data layer on Supabase. Reads come from a local copy (so the app opens offline);
+// attendance is saved on the phone first and uploaded when there is internet.
 const DB=(()=>{
- const K='csca.db',mem={};let d;
- const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
- const rid=()=>Math.random().toString(36).slice(2,10);
- const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){mem[K]=JSON.stringify(d)}};
- const load=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return mem[K]?JSON.parse(mem[K]):null}};
+ let sb,me=null,cache={users:[],students:[],log:[]};
+ const QK='csca.queue',SK='csca.snap';
+ const rq=()=>{try{return JSON.parse(localStorage.getItem(QK))||[]}catch(e){return[]}};
+ const wq=q=>{try{localStorage.setItem(QK,JSON.stringify(q))}catch(e){}};
+ const mapU=p=>({id:p.id,name:p.full_name,email:p.email,role:p.role,sheetId:p.sheet_id||''});
+ const mapS=s=>({id:s.id,no:s.student_no,name:s.full_name,sec:s.section||'',uid:s.card_uid||'',token:s.qr_token});
+ const mapL=a=>{const s=cache.students.find(x=>x.id===a.student_id)||{};return{id:a.id,sid:a.student_id,t:new Date(a.scanned_at).getTime(),no:s.no||'',name:s.name||'',sec:s.sec||'',method:a.method,tid:a.teacher_id,synced:a.synced_to_sheet}};
+ const row=l=>({id:l.id,student_id:l.sid,teacher_id:l.tid,scanned_at:new Date(l.t).toISOString(),method:l.method,status:'Present',synced_to_sheet:!!l.synced});
+ async function refresh(){
+  try{
+   const [p,s,a]=await Promise.all([
+    sb.from('profiles').select('*').order('created_at'),
+    sb.from('students').select('*').order('full_name'),
+    sb.from('attendance').select('*').order('scanned_at',{ascending:false}).limit(1000)]);
+   const err=p.error||s.error||a.error;if(err)throw err;
+   cache.users=p.data.map(mapU);cache.students=s.data.map(mapS);
+   if(me){const i=cache.users.findIndex(u=>u.id===me.id);if(i>=0){Object.assign(me,cache.users[i]);cache.users[i]=me}}
+   const pend=rq();cache.log=pend.concat(a.data.map(mapL).filter(r=>!pend.some(q=>q.id===r.id)));
+   try{localStorage.setItem(SK,JSON.stringify(cache))}catch(e){}
+  }catch(e){
+   let s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(x){}
+   if(!s)throw e;cache=s;if(me){const m=cache.users.find(u=>u.id===me.id);if(m)me=m}
+  }
+ }
+ async function flush(){const q=rq();if(!q.length||!navigator.onLine)return;
+  const{error}=await sb.from('attendance').upsert(q.map(row),{onConflict:'id'});
+  if(!error)wq(rq().filter(x=>!q.some(y=>y.id===x.id)))}
+ async function load(uid){
+  await refresh();const u=cache.users.find(x=>x.id===uid);
+  if(!u||u.role==='pending'){await sb.auth.signOut();return{error:'Your account is waiting for the admin to approve it.'}}
+  if(u.role==='disabled'){await sb.auth.signOut();return{error:'This account is disabled. Ask the admin.'}}
+  me=u;flush().catch(()=>{});return{user:u}}
+ const fail=e=>{throw e};
  return{
-  async init(){d=load();if(!d){d={users:[{id:'u0',email:'admin@csca.edu',name:'Administrator',role:'admin',pass:await sha('admin123')}],students:[],log:[]};save()}},
-  async login(e,p){const u=d.users.find(x=>x.email===e.trim().toLowerCase());return u&&u.pass===await sha(p)?u:null},
-  users:()=>d.users,students:()=>d.students,log:()=>d.log,
-  async addUser(name,email,pw,role){email=email.trim().toLowerCase();if(d.users.some(u=>u.email===email))return false;d.users.push({id:rid(),name,email,role,pass:await sha(pw)});save();return true},
-  removeUser(id){d.users=d.users.filter(u=>u.id!==id);save()},
-  addStudent(s){if(d.students.some(x=>x.no===s.no))return false;d.students.push({id:rid(),uid:'',token:'CSCA-'+rid().toUpperCase(),...s});save();return true},
-  removeStudent(id){d.students=d.students.filter(s=>s.id!==id);save()},
-  updateStudent(id,p){Object.assign(d.students.find(s=>s.id===id),p);save()},
-  addLog(l){d.log.unshift({id:rid(),...l});save()},
-  markSynced(ids){d.log.forEach(l=>{if(ids.includes(l.id))l.synced=true});save()},
-  clearLog(tid){d.log=d.log.filter(l=>l.tid!==tid);save()},
-  setSheet(id,sid){d.users.find(u=>u.id===id).sheetId=sid;save()}
+  async init(){
+   if(typeof SUPABASE_URL==='undefined'||String(SUPABASE_KEY).startsWith('PASTE'))throw new Error('Set SUPABASE_URL and SUPABASE_KEY in config.js.');
+   if(typeof supabase==='undefined')throw new Error('Could not load Supabase. Check your internet and reload.');
+   sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+   addEventListener('online',()=>flush().catch(()=>{}));
+   const{data}=await sb.auth.getSession();
+   return data.session?load(data.session.user.id):null},
+  async login(email,pw){
+   const{data,error}=await sb.auth.signInWithPassword({email,password:pw});
+   if(error)return{error:/invalid login/i.test(error.message)?'Wrong email or password.':error.message};
+   return load(data.user.id)},
+  async signUp(name,email,pw){
+   const{error}=await sb.auth.signUp({email,password:pw,options:{data:{full_name:name}}});
+   if(error)return{error:error.message};
+   await sb.auth.signOut();return{ok:true}},
+  async logout(){await sb.auth.signOut();me=null;cache={users:[],students:[],log:[]};try{localStorage.removeItem(SK)}catch(e){}},
+  reload:()=>refresh(),
+  users:()=>cache.users,students:()=>cache.students,log:()=>cache.log,
+  async addStudent(s){
+   const{data,error}=await sb.from('students').insert({student_no:s.no,full_name:s.name,section:s.sec||null}).select().single();
+   if(error){if(error.code==='23505')return false;fail(error)}
+   cache.students.push(mapS(data));cache.students.sort((a,b)=>a.name.localeCompare(b.name));return true},
+  async removeStudent(id){const{error}=await sb.from('students').delete().eq('id',id);if(error)fail(error);cache.students=cache.students.filter(s=>s.id!==id)},
+  async updateStudent(id,p){
+   const u={};if('uid' in p)u.card_uid=p.uid||null;
+   const{error}=await sb.from('students').update(u).eq('id',id);
+   if(error){if(error.code==='23505')throw new Error('That card is already linked to another student.');fail(error)}
+   Object.assign(cache.students.find(s=>s.id===id),p)},
+  async setRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error)fail(error);cache.users.find(u=>u.id===id).role=role},
+  addLog(l){const e={...l,id:crypto.randomUUID()};cache.log.unshift(e);wq(rq().concat([e]));flush().catch(()=>{})},
+  markSynced(ids){
+   cache.log.forEach(l=>{if(ids.includes(l.id))l.synced=true});
+   wq(rq().map(l=>ids.includes(l.id)?{...l,synced:true}:l));
+   sb.from('attendance').update({synced_to_sheet:true}).in('id',ids).then(()=>{},()=>{})},
+  setSheet(id,sid){const u=cache.users.find(x=>x.id===id);if(u)u.sheetId=sid||'';sb.from('profiles').update({sheet_id:sid||null}).eq('id',id).then(()=>{},()=>{})}
  }})();
