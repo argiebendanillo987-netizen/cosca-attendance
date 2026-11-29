@@ -1,5 +1,5 @@
 // Offline cache for the app. Change V (e.g. csca-v2) whenever you upload new app files.
-const V = 'csca-v12';
+const V = 'csca-v13';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'cosca-logo.jpg'];
 
 self.addEventListener('install', e => {
