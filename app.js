@@ -36,14 +36,15 @@ $('#aAdd').onclick=async()=>{
  catch(e){return toast('Could not save: '+(e.message||e))}
  ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student saved to the database.',1)};
 function rStuAdmin(){const s=DB.students();$('#aCount').textContent='Students ('+s.length+')';
- $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
+ $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row"><button class="sm ghost" data-a="qrlink" data-id="'+x.id+'">Scan existing ID QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
 $('#aList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
  try{
   if(a==='del'&&confirm('Remove '+s.name+' from the database?')){await DB.removeStudent(s.id);rStuAdmin()}
   if(a==='unlink'&&confirm('Unlink the card of '+s.name+'?')){await DB.updateStudent(s.id,{uid:''});rStuAdmin()}
  }catch(err){toast(err.message||'Could not save.')}
  if(a==='link')linkCard(s);
- if(a==='qr')showQr(s)};
+ if(a==='qr')showQr(s);
+ if(a==='qrlink')qrLink(s)};
 function showQr(s){$('#dn').textContent=s.name;$('#qrbox').innerHTML='';new QRCode($('#qrbox'),{text:s.token,width:200,height:200});$('#dlg').showModal()}
 /* Only the admin can write/link NFC cards */
 async function linkCard(s){$('#ln').textContent=s.name;$('#ldlg').showModal();
@@ -53,6 +54,17 @@ async function linkCard(s){$('#ln').textContent=s.name;$('#ldlg').showModal();
   stopNfc();$('#ldlg').close();rStuAdmin();toast('Card linked to '+s.name,1)});
  if(!ok)$('#ldlg').close()}
 $('#lx').onclick=()=>{stopNfc();$('#ldlg').close()};
+
+/* Link a student's EXISTING printed ID QR: scan it once and save its content */
+async function qrLink(s){$('#qn').textContent=s.name;$('#qdlg').showModal();let done=false;
+ const ok=await scanQr($('#qvid'),async r=>{r=String(r).trim();if(done||!r)return;
+  const o=DB.students().find(x=>x.uid===r&&x.id!==s.id);
+  if(o){toast('That QR already belongs to '+o.name);return}
+  done=true;stopQr();
+  try{await DB.updateStudent(s.id,{uid:r})}catch(err){done=false;$('#qdlg').close();return toast(err.message||'Could not save the QR.')}
+  $('#qdlg').close();rStuAdmin();toast('ID QR linked to '+s.name,1)});
+ if(!ok)$('#qdlg').close()}
+$('#qx').onclick=()=>{stopQr();$('#qdlg').close()};
 
 /* ---------- admin: teachers ---------- */
 $('#tAdd').onclick=async()=>{const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
@@ -91,15 +103,16 @@ function stopNfc(){if(nfcAbort)nfcAbort.abort();nfcAbort=null;$('#seal').classLi
 async function startNfc(cb){
  if(!('NDEFReader' in window)){toast('NFC works only on Android phones with Chrome. Use a QR code or enter the ID by hand.');return false}
  try{stopNfc();nfcAbort=new AbortController();const r=new NDEFReader();await r.scan({signal:nfcAbort.signal});$('#seal').classList.add('live');$('#hint').textContent='Hold a card to the back of the phone.';r.onreading=e=>cb(e.serialNumber||'');return true}catch(e){toast('NFC could not start. Check that NFC is on.');return false}}
-async function startQr(){stopQr();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera blocked. Allow camera access.')}
- const v=$('#vid');v.srcObject=stream;v.hidden=false;await v.play();
+async function scanQr(v,cb){stopQr();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){toast('Camera blocked. Allow camera access.');return false}
+ v.srcObject=stream;v.hidden=false;await v.play();
  const det='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
  timer=setInterval(async()=>{if(v.readyState<2)return;let r=null;
   if(det){const a=await det.detect(v).catch(()=>[]);r=a[0]&&a[0].rawValue}
   else if(window.jsQR){cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),q=jsQR(d.data,d.width,d.height);r=q&&q.data}
-  if(r&&r!==lastQ){lastQ=r;onId(r,'QR');setTimeout(()=>lastQ='',3000)}},300)}
-function stopQr(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#vid').hidden=true}
+  if(r)cb(r)},300);return true}
+const startQr=()=>scanQr($('#vid'),r=>{if(r!==lastQ){lastQ=r;onId(r,'QR');setTimeout(()=>lastQ='',3000)}});
+function stopQr(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#vid').hidden=true;$('#qvid').hidden=true}
 $('#bNfc').onclick=()=>startNfc(id=>onId(id,'NFC'));$('#bQr').onclick=startQr;
 $('#bMan').onclick=()=>{onId($('#manual').value,'Manual');$('#manual').value=''};
 
