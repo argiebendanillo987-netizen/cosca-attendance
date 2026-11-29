@@ -1,6 +1,6 @@
 {
   "name": "Colegio de Santa Catalina de Alejandria Attendance",
-  "short_name": "CSCA Attendance",
+  "short_name": "COSCA Attendance",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
