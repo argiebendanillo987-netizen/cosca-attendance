@@ -89,7 +89,7 @@ function onId(id,method){id=String(id).trim();if(!id)return;
 let nfcAbort=null;
 function stopNfc(){if(nfcAbort)nfcAbort.abort();nfcAbort=null;$('#seal').classList.remove('live')}
 async function startNfc(cb){
- if(!('NDEFReader' in window)){toast('NFC is not available here. Use Android Chrome.');return false}
+ if(!('NDEFReader' in window)){toast('NFC works only on Android phones with Chrome. Use a QR code or enter the ID by hand.');return false}
  try{stopNfc();nfcAbort=new AbortController();const r=new NDEFReader();await r.scan({signal:nfcAbort.signal});$('#seal').classList.add('live');$('#hint').textContent='Hold a card to the back of the phone.';r.onreading=e=>cb(e.serialNumber||'');return true}catch(e){toast('NFC could not start. Check that NFC is on.');return false}}
 async function startQr(){stopQr();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera blocked. Allow camera access.')}
@@ -129,7 +129,7 @@ async function gapi(path,method,body){
  return r.json()}
 const ensure=async()=>{if(!gtok)await gAuth()};
 async function connectSheet(){try{await gAuth();
- const s=await gapi('','POST',{properties:{title:'COSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
+ const s=await gapi('','POST',{properties:{title:'CCJE COSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
  await gapi('/'+s.spreadsheetId+'/values/Attendance!A1?valueInputOption=RAW','PUT',{values:[HEAD]});
  DB.setSheet(me.id,s.spreadsheetId);toast('Sheet created in your Google Drive.',1);rSheet()}catch(e){toast(e.message)}}
 async function sendRoster(){
@@ -158,5 +158,15 @@ document.querySelectorAll('.js-install').forEach(b=>b.onclick=async()=>{
  const p=window.__ip;if(!p)return;p.prompt();await p.userChoice;window.__ip=null;showInstall()});
 addEventListener('ipready',showInstall);addEventListener('appinstalled',()=>{window.__ip=null;showInstall()});
 showInstall();
+
+/* ---------- iPhone / iPad: no Web NFC, so QR is the main way ---------- */
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!('NDEFReader' in window)){
+ $('#bNfc').hidden=true;$('#bQr').classList.remove('ghost');
+ $('#hint').textContent='Scan a student’s QR code, or enter the ID by hand.'}
+if(isIOS&&!navigator.standalone){
+ $('#login .card').insertAdjacentHTML('beforeend','<small class="mute" style="display:block;margin-top:10px">To install on iPhone: tap the Share button, then “Add to Home Screen”.</small>')}
+
+const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#6d0f1b';
 
 (async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();

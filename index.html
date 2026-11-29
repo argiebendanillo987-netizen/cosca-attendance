@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Colegio de Santa Catalina de Alejandria</title>
+<title>CCJE COSCA</title>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d4141c">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="CCJE COSCA">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <script>
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ip=e;window.dispatchEvent(new Event('ipready'))});
 </script>
@@ -15,7 +18,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 
 <section id="login" class="on">
  <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
- <h2>Colegio de Santa Catalina de Alejandria</h2><p>Attendance system · Dumaguete City</p></div>
+ <h2>CCJE COSCA</h2><p>Attendance system · Dumaguete City</p></div>
  <div class="card" style="border-left-width:1px">
   <label for="em">Email</label><input id="em" type="email" autocomplete="username" placeholder="name@school.edu">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
@@ -23,13 +26,11 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
   <p id="lerr" class="err" role="alert"></p>
   <button class="js-install ghost" style="width:100%;margin-bottom:8px" hidden>Install app on this phone</button>
   <small class="mute">Log in your SIAS account.</small>
-  <button id="bDiag" class="sm ghost" style="margin-top:10px">Why no install button?</button>
-  <pre id="diag" hidden style="white-space:pre-wrap;font:13px/1.5 monospace;margin:10px 0 0"></pre>
  </div>
 </section>
 
 <div id="app" hidden>
-<header><img src="cosca-logo.jpg" alt="School seal"><div><h1>Colegio de Santa Catalina de Alejandria</h1></div>
+<header><img src="cosca-logo.jpg" alt="School seal"><div><h1>CCJE COSCA</h1></div>
  <div class="who"><small id="who"></small><button class="sm js-install" hidden>Install app</button><button class="sm ghost" id="out">Log out</button></div></header>
 <main>
  <section id="a-stu">
