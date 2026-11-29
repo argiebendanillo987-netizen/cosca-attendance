@@ -148,4 +148,11 @@ function rSheet(){const n=mine().filter(l=>!l.synced).length;
 $('#bRoster').onclick=sendRoster;
 
 /* ---------- start ---------- */
+/* ---------- install button (Chrome on Android) ---------- */
+function showInstall(){document.querySelectorAll('.js-install').forEach(b=>b.hidden=!window.__ip)}
+document.querySelectorAll('.js-install').forEach(b=>b.onclick=async()=>{
+ const p=window.__ip;if(!p)return;p.prompt();await p.userChoice;window.__ip=null;showInstall()});
+addEventListener('ipready',showInstall);addEventListener('appinstalled',()=>{window.__ip=null;showInstall()});
+showInstall();
+
 (async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
