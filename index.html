@@ -7,6 +7,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d4141c">
 <link rel="icon" href="icon-192.png">
+<script>
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ip=e;window.dispatchEvent(new Event('ipready'))});
+</script>
 </head><body>
 <div id="toast" role="status"></div>
 
@@ -18,13 +21,14 @@
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   <button id="bLogin" style="width:100%">Log in</button>
   <p id="lerr" class="err" role="alert"></p>
+  <button class="js-install ghost" style="width:100%;margin-bottom:8px" hidden>Install app on this phone</button>
   <small class="mute">Accounts are created by the school admin. Ask the admin if you need one.</small>
  </div>
 </section>
 
 <div id="app" hidden>
 <header><img src="cosca-logo.jpg" alt="School seal"><div><h1>Colegio de Santa Catalina de Alejandria</h1></div>
- <div class="who"><small id="who"></small><button class="sm ghost" id="out">Log out</button></div></header>
+ <div class="who"><small id="who"></small><button class="sm js-install" hidden>Install app</button><button class="sm ghost" id="out">Log out</button></div></header>
 <main>
  <section id="a-stu">
   <h3>Add student</h3>
