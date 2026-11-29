@@ -66,6 +66,12 @@ const DB=(()=>{
    Object.assign(cache.students.find(s=>s.id===id),p)},
   async setRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error)fail(error);cache.users.find(u=>u.id===id).role=role},
   addLog(l){const e={...l,id:crypto.randomUUID()};cache.log.unshift(e);wq(rq().concat([e]));flush().catch(()=>{})},
+  async removeLog(ids){
+   wq(rq().filter(x=>!ids.includes(x.id)));
+   const{error}=await sb.from('attendance').delete().in('id',ids);
+   if(error)fail(error);
+   cache.log=cache.log.filter(l=>!ids.includes(l.id));
+   try{localStorage.setItem(SK,JSON.stringify(cache))}catch(e){}},
   markSynced(ids){
    cache.log.forEach(l=>{if(ids.includes(l.id))l.synced=true});
    wq(rq().map(l=>ids.includes(l.id)?{...l,synced:true}:l));
