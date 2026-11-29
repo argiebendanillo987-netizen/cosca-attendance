@@ -107,7 +107,11 @@ $('#bMan').onclick=()=>{onId($('#manual').value,'Manual');$('#manual').value=''}
 const mine=()=>DB.log().filter(l=>l.tid===me.id);
 function rLog(){const L=mine(),day=new Date().toDateString(),n=L.filter(l=>new Date(l.t).toDateString()===day).length;
  $('#sum').textContent=n+' present today · '+L.filter(l=>!l.synced).length+' not yet in Google Sheets';
- $('#logList').innerHTML=L.length?L.slice(0,100).map(l=>'<div class="card"><b>'+esc(l.name)+'<span class="pill'+(l.method==='QR'?' q':'')+'">'+l.method+'</span>'+(l.synced?'<span class="pill ok">In sheet</span>':'')+'</b><span>'+esc(l.no)+' · '+fmt(l.t)+'</span></div>').join(''):'<div class="empty">No attendance yet. Scans appear here.</div>'}
+ $('#logList').innerHTML=L.length?'<button id="bClrAll" class="ghost" style="width:100%;margin-bottom:10px">Remove all my logs</button>'+L.slice(0,100).map(l=>'<div class="card"><b>'+esc(l.name)+'<span class="pill'+(l.method==='QR'?' q':'')+'">'+l.method+'</span>'+(l.synced?'<span class="pill ok">In sheet</span>':'')+'</b><span>'+esc(l.no)+' · '+fmt(l.t)+'</span><div class="row"><button class="sm ghost" data-id="'+l.id+'">Remove</button></div></div>').join(''):'<div class="empty">No attendance yet. Scans appear here.</div>'}
+$('#logList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ const all=b.id==='bClrAll',ids=all?mine().map(l=>l.id):[b.dataset.id];
+ if(!ids.length||!confirm(all?'Remove ALL '+ids.length+' attendance records from the database? This cannot be undone. Rows already in your Google Sheet stay there.':'Remove this attendance record? A row already in your Google Sheet stays there.'))return;
+ try{await DB.removeLog(ids);rLog();toast('Removed.',1)}catch(err){toast(err.message||'Could not remove. Check your internet.')}};
 const rowOf=l=>{const t=new Date(l.t);return[t.toLocaleDateString(),t.toLocaleTimeString(),l.no,l.name,l.sec||'',l.method,'Present']};
 $('#bCsv').onclick=async()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',csv=[HEAD].concat(mine().map(rowOf)).map(r=>r.map(q).join(',')).join('\n');
  try{await navigator.clipboard.writeText(csv);toast('CSV copied.',1)}catch(e){toast('Copy is blocked in this browser.')}};
