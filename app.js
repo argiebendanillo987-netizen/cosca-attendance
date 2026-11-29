@@ -32,11 +32,11 @@ $('#dx').onclick=()=>$('#dlg').close();
 $('#aAdd').onclick=async()=>{
  const name=$('#an').value.trim(),no=$('#ano').value.trim();
  if(!name||!no)return toast('Enter a name and student number.');
- try{if(!await DB.addStudent({name,no,sec:$('#asec').value.trim()}))return toast('That student number already exists.')}
+ try{if(!await DB.addStudent({name,no,uid:$('#asec').value.trim()}))return toast('That student number or QR number already exists.')}
  catch(e){return toast('Could not save: '+(e.message||e))}
  ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student saved to the database.',1)};
 function rStuAdmin(){const s=DB.students();$('#aCount').textContent='Students ('+s.length+')';
- $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row"><button class="sm ghost" data-a="qrlink" data-id="'+x.id+'">Scan existing ID QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
+ $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · QR: '+esc(x.uid||'none')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row"><button class="sm ghost" data-a="qrlink" data-id="'+x.id+'">Scan existing ID QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
 $('#aList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
  try{
   if(a==='del'&&confirm('Remove '+s.name+' from the database?')){await DB.removeStudent(s.id);rStuAdmin()}
@@ -82,7 +82,7 @@ $('#tList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
 /* ---------- teacher: class list ---------- */
 $('#q').oninput=rStuTeacher;
 function rStuTeacher(){const q=$('#q').value.toLowerCase(),s=DB.students().filter(x=>(x.name+x.no+(x.sec||'')).toLowerCase().includes(q));
- $('#tStuList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · '+esc(x.sec||'No section')+'</span><div class="row"><button class="sm ghost" data-a="qr" data-id="'+x.id+'">Show QR</button></div></div>').join(''):'<div class="empty">No students found. The admin adds students to the database.</div>'}
+ $('#tStuList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+'</span><div class="row"><button class="sm ghost" data-a="qr" data-id="'+x.id+'">Show QR</button></div></div>').join(''):'<div class="empty">No students found. The admin adds students to the database.</div>'}
 $('#tStuList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id);
  if(b.dataset.a==='qr')showQr(s)};
 
