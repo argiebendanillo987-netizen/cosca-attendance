@@ -75,6 +75,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 </div>
 
 <dialog id="ldlg"><b>Link NFC card</b><p>Hold a card to the back of the phone to link it to <b id="ln"></b>.</p><button id="lx" class="ghost">Cancel</button></dialog>
+<dialog id="qdlg"><b>Scan existing ID QR</b><p>Point the camera at the QR on the ID of <b id="qn"></b>.</p><video id="qvid" playsinline muted hidden style="width:100%;border-radius:8px"></video><button id="qx" class="ghost">Cancel</button></dialog>
 <dialog id="dlg"><b id="dn"></b><br><div id="qrbox"></div><br><button id="dx">Close</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
