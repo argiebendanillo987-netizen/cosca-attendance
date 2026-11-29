@@ -125,7 +125,7 @@ async function gapi(path,method,body){
  return r.json()}
 const ensure=async()=>{if(!gtok)await gAuth()};
 async function connectSheet(){try{await gAuth();
- const s=await gapi('','POST',{properties:{title:'CSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
+ const s=await gapi('','POST',{properties:{title:'COSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
  await gapi('/'+s.spreadsheetId+'/values/Attendance!A1?valueInputOption=RAW','PUT',{values:[HEAD]});
  DB.setSheet(me.id,s.spreadsheetId);toast('Sheet created in your Google Drive.',1);rSheet()}catch(e){toast(e.message)}}
 async function sendRoster(){
@@ -154,21 +154,5 @@ document.querySelectorAll('.js-install').forEach(b=>b.onclick=async()=>{
  const p=window.__ip;if(!p)return;p.prompt();await p.userChoice;window.__ip=null;showInstall()});
 addEventListener('ipready',showInstall);addEventListener('appinstalled',()=>{window.__ip=null;showInstall()});
 showInstall();
-
-$('#bDiag').onclick=async()=>{
- const d=$('#diag'),o=[];d.hidden=false;d.textContent='Checking...';
- o.push('Secure page (https): '+(isSecureContext?'yes':'NO'));
- const l=document.querySelector('link[rel=manifest]');o.push('Manifest link in page: '+(l?'yes':'NO'));
- if(l){try{
-  const r=await fetch(l.href,{cache:'no-store'});o.push('Manifest file: '+r.status);
-  const m=await r.json();o.push('start_url: '+m.start_url+' | display: '+m.display);
-  for(const i of(m.icons||[])){const u=new URL(i.src,l.href);let st='error';try{st=(await fetch(u,{cache:'no-store'})).status}catch(e){}o.push('Icon '+i.sizes+': '+st)}
- }catch(e){o.push('Manifest problem: '+e.message)}}
- if('serviceWorker' in navigator){const g=await navigator.serviceWorker.getRegistration();
-  o.push('Service worker: '+(g?(g.active?'active':g.installing?'installing':g.waiting?'waiting':'registered'):'NOT registered'))}
- else o.push('Service worker: not supported');
- o.push('Opened as installed app: '+(matchMedia('(display-mode: standalone)').matches?'yes':'no'));
- o.push('Chrome install prompt ready: '+(window.__ip?'yes':'no'));
- d.textContent=o.join('\n')};
 
 (async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
