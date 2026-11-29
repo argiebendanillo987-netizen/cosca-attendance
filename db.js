@@ -55,7 +55,7 @@ const DB=(()=>{
   reload:()=>refresh(),
   users:()=>cache.users,students:()=>cache.students,log:()=>cache.log,
   async addStudent(s){
-   const{data,error}=await sb.from('students').insert({student_no:s.no,full_name:s.name,section:s.sec||null}).select().single();
+   const{data,error}=await sb.from('students').insert({student_no:s.no,full_name:s.name,section:s.sec||null,card_uid:s.uid||null}).select().single();
    if(error){if(error.code==='23505')return false;fail(error)}
    cache.students.push(mapS(data));cache.students.sort((a,b)=>a.name.localeCompare(b.name));return true},
   async removeStudent(id){const{error}=await sb.from('students').delete().eq('id',id);if(error)fail(error);cache.students=cache.students.filter(s=>s.id!==id)},
