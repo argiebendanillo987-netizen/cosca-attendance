@@ -1,43 +1,101 @@
-// Deploy: Supabase Dashboard > Edge Functions > Deploy a new function > name it exactly: admin-update-user
-// Lets the admin change a teacher's username/email, password and name. Only admins may call it.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CCJE COSCA</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#6d0f1b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="CCJE COSCA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ip=e;window.dispatchEvent(new Event('ipready'))});
+</script>
+</head><body>
+<div id="toast" role="status"></div>
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-const json = (b: unknown, s = 200) =>
-  new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+<section id="login" class="on">
+ <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
+ <h2>CCJE COSCA</h2><p>Attendance system · Dumaguete City</p></div>
+ <div class="card" style="border-left-width:1px">
+  <label for="em">Username</label><input id="em" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Username or email">
+  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+  <button id="bLogin" style="width:100%">Login to portal</button>
+  <p id="lerr" class="err" role="alert"></p>
+  <button class="js-install ghost" style="width:100%;margin-bottom:8px" hidden>Install app on this phone</button>
+  <small class="mute">Teachers: use the username the admin gave you.</small>
+ </div>
+</section>
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const url = Deno.env.get('SUPABASE_URL')!;
-  const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-  });
-  const { data: { user } } = await caller.auth.getUser();
-  if (!user) return json({ error: 'Not signed in.' }, 401);
+<div id="app" hidden>
+<header><img src="cosca-logo.jpg" alt="School seal"><div><h1>CCJE COSCA</h1></div>
+ <div class="who"><small id="who"></small><button class="sm js-install" hidden>Install app</button><button class="sm ghost" id="out">Log out</button></div></header>
+<main>
+ <section id="a-stu">
+  <div class="panel narrow"><h3 style="margin-top:0">Add student</h3>
+  <input id="an" placeholder="Full name"><div class="row"><input id="ano" placeholder="Student number"><input id="asec" placeholder="QR number"></div>
+  <select id="asel"><option value="">Section (optional)</option></select>
+  <button id="aAdd" style="width:100%">Add to database</button>
+  <button id="aImp" class="ghost" style="width:100%;margin-top:8px">Import students from CSV</button>
+  <small class="mute">CSV columns: name, student number, QR number, section</small></div>
+  <h3 id="aCount">Students</h3><input id="asr" placeholder="Search students"><div id="aList"></div>
+ </section>
+ <section id="a-tea">
+  <div class="panel narrow"><h3 style="margin-top:0">Add teacher account</h3>
+  <input id="tn" placeholder="Full name"><input id="te" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username (no email needed)"><input id="tp" type="password" placeholder="Password (6+ characters)">
+  <button id="tAdd" style="width:100%">Create teacher account</button>
+  <button id="tImp" class="ghost" style="width:100%;margin-top:8px">Import teachers from CSV</button>
+  <small class="mute">CSV columns: name, username, password</small></div>
+  <h3>Teachers</h3><div id="tList"></div>
+ </section>
 
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: me } = await admin.from('profiles').select('role').eq('id', user.id).single();
-  if (me?.role !== 'admin') return json({ error: 'Admins only.' }, 403);
+ <section id="t-scan">
+  <div class="hero"><img id="seal" class="seal" src="cosca-logo.jpg" alt="">
+  <h2>Take attendance</h2><p id="hint">Choose how students check in.</p></div>
+  <label for="scanSec">Section to scan</label><select id="scanSec"></select>
+  <div class="row"><button id="bNfc">Tap NFC card</button><button id="bQr" class="ghost">Scan QR code</button></div>
+  <video id="vid" playsinline muted hidden></video>
+  <h3>Enter ID by hand</h3>
+  <div class="row"><input id="manual" placeholder="Student number"><button id="bMan" style="flex:0 0 90px;margin-bottom:10px">Mark</button></div>
+  <div id="lastBox"></div>
+ </section>
+ <section id="t-stu">
+  <h3>Class list</h3>
+  <p class="mute" style="margin:0 0 8px">Only the admin can link NFC cards.</p>
+  <input id="q" placeholder="Search name, student number or section">
+  <button id="bRoster" style="width:100%;margin-bottom:6px">Add students to my Google Sheet</button>
+  <div id="tStuList"></div>
+ </section>
+ <section id="t-log">
+  <h3>Attendance</h3><p id="sum" class="mute" style="margin:0"></p>
+  <div class="row" style="margin:12px 0"><button id="bCsv" class="ghost">Copy as CSV</button></div>
+  <div id="logList"></div>
+ </section>
+ <section id="t-sheet">
+  <h3>Google Sheets</h3><div id="sheetBox"></div>
+ </section>
+</main>
+<nav></nav>
+</div>
 
-  const { id, name, email, password } = await req.json();
-  if (!id) return json({ error: 'Missing user id.' }, 400);
-
-  if (email || password) {
-    const upd: Record<string, unknown> = { email_confirm: true };
-    if (email) upd.email = email;
-    if (password) upd.password = password;
-    const { error } = await admin.auth.admin.updateUserById(id, upd);
-    if (error) return json({ error: error.message }, 400);
-  }
-  const prof: Record<string, unknown> = {};
-  if (name) prof.full_name = name;
-  if (email) prof.email = email;
-  if (Object.keys(prof).length) {
-    const { error } = await admin.from('profiles').update(prof).eq('id', id);
-    if (error) return json({ error: error.message }, 400);
-  }
-  return json({ ok: true });
-});
+<dialog id="ldlg"><b>Link NFC card</b><p>Hold a card to the back of the phone to link it to <b id="ln"></b>.</p><button id="lx" class="ghost">Cancel</button></dialog>
+<dialog id="qdlg"><b>Scan existing ID QR</b><p>Point the camera at the QR on the ID of <b id="qn"></b>.</p><video id="qvid" playsinline muted hidden style="width:100%;border-radius:8px"></video><button id="qx" class="ghost">Cancel</button></dialog>
+<input type="file" id="imp" accept=".csv,text/csv" hidden>
+<datalist id="mdl"></datalist>
+<dialog id="mdlg"><b>Manual entry</b><p>Mark a student present.</p><input id="mn" list="mdl" placeholder="Type name or student number" autocomplete="off"><div class="row"><button id="mx" class="ghost">Cancel</button><button id="mok">Mark present</button></div></dialog>
+<dialog id="edlg"><b>Edit teacher</b><p>Leave the password blank to keep it.</p><input id="en" placeholder="Full name"><input id="eu" placeholder="Username" autocapitalize="none" autocorrect="off" spellcheck="false"><input id="ep" type="password" placeholder="New password (optional)"><div class="row"><button id="ex" class="ghost">Cancel</button><button id="eok">Save</button></div></dialog>
+<dialog id="dlg"><b id="dn"></b><br><div id="qrbox"></div><br><button id="dx">Close</button></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
