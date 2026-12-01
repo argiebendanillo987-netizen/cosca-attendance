@@ -3,11 +3,12 @@
 const DOMAIN='@cosca.app';
 const toEmail=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u.replace(/\s+/g,'')+DOMAIN};
 const DB=(()=>{
- let sb,me=null,cache={users:[],students:[],log:[]};
+ let sb,me=null,secErr='',cache={users:[],students:[],log:[],sections:[]};
  const QK='csca.queue',SK='csca.snap';
  const rq=()=>{try{return JSON.parse(localStorage.getItem(QK))||[]}catch(e){return[]}};
  const wq=q=>{try{localStorage.setItem(QK,JSON.stringify(q))}catch(e){}};
- const mapU=p=>({id:p.id,name:p.full_name,email:p.email,role:p.role,sheetId:p.sheet_id||''});
+ const mapU=p=>({id:p.id,name:p.full_name,email:p.email,role:p.role,sheetId:p.sheet_id||'',created:p.created_at||''});
+ const mapSec=s=>({id:s.id,name:s.name,year:s.year_level||'',tid:s.teacher_id||''});
  const mapS=s=>({id:s.id,no:s.student_no,name:s.full_name,sec:s.section||'',uid:s.card_uid||'',token:s.qr_token});
  const mapL=a=>{const s=cache.students.find(x=>x.id===a.student_id)||{};return{id:a.id,sid:a.student_id,t:new Date(a.scanned_at).getTime(),no:s.no||'',name:s.name||'',sec:s.sec||'',method:a.method,tid:a.teacher_id,synced:a.synced_to_sheet}};
  const row=l=>({id:l.id,student_id:l.sid,teacher_id:l.tid,scanned_at:new Date(l.t).toISOString(),method:l.method,status:'Present',synced_to_sheet:!!l.synced});
@@ -21,10 +22,11 @@ const DB=(()=>{
    cache.users=p.data.map(mapU);cache.students=s.data.map(mapS);
    if(me){const i=cache.users.findIndex(u=>u.id===me.id);if(i>=0){Object.assign(me,cache.users[i]);cache.users[i]=me}}
    const pend=rq();cache.log=pend.concat(a.data.map(mapL).filter(r=>!pend.some(q=>q.id===r.id)));
+   try{const r=await sb.from('sections').select('*').order('name');if(r.error)throw r.error;cache.sections=r.data.map(mapSec);secErr=''}catch(e){secErr=(e&&e.message)||'Sections table missing';cache.sections=cache.sections||[]}
    try{localStorage.setItem(SK,JSON.stringify(cache))}catch(e){}
   }catch(e){
    let s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(x){}
-   if(!s)throw e;cache=s;if(me){const m=cache.users.find(u=>u.id===me.id);if(m)me=m}
+   if(!s)throw e;cache=s;cache.sections=cache.sections||[];if(me){const m=cache.users.find(u=>u.id===me.id);if(m)me=m}
   }
  }
  async function flush(){const q=rq();if(!q.length||!navigator.onLine)return;
@@ -53,7 +55,7 @@ const DB=(()=>{
    if(error){let m=error.message;try{const b=await error.context.json();if(b.error)m=b.error}catch(e){}return{error:m}}
    if(data&&data.error)return{error:data.error};
    await refresh();return{ok:true}},
-  async logout(){await sb.auth.signOut();me=null;cache={users:[],students:[],log:[]};try{localStorage.removeItem(SK)}catch(e){}},
+  async logout(){await sb.auth.signOut();me=null;cache={users:[],students:[],log:[],sections:[]};try{localStorage.removeItem(SK)}catch(e){}},
   reload:()=>refresh(),
   users:()=>cache.users,students:()=>cache.students,log:()=>cache.log,
   async addStudent(s){
@@ -62,10 +64,21 @@ const DB=(()=>{
    cache.students.push(mapS(data));cache.students.sort((a,b)=>a.name.localeCompare(b.name));return true},
   async removeStudent(id){const{error}=await sb.from('students').delete().eq('id',id);if(error)fail(error);cache.students=cache.students.filter(s=>s.id!==id)},
   async updateStudent(id,p){
-   const u={};if('uid' in p)u.card_uid=p.uid||null;
+   const u={};if('uid' in p)u.card_uid=p.uid||null;if('sec' in p)u.section=p.sec||null;
    const{error}=await sb.from('students').update(u).eq('id',id);
    if(error){if(error.code==='23505')throw new Error('That card is already linked to another student.');fail(error)}
    Object.assign(cache.students.find(s=>s.id===id),p)},
+  async updateTeacher(id,p){
+   if(!p.email&&!p.password){const{error}=await sb.from('profiles').update({full_name:p.name}).eq('id',id);if(error)return{error:error.message};await refresh();return{ok:true}}
+   const{data,error}=await sb.functions.invoke('admin-update-user',{body:{id,name:p.name,email:p.email?toEmail(p.email):undefined,password:p.password||undefined}});
+   if(error){let m=error.message;try{const b=await error.context.json();if(b.error)m=b.error}catch(e){}return{error:m}}
+   if(data&&data.error)return{error:data.error};
+   await refresh();return{ok:true}},
+  sections:()=>cache.sections,sectionsError:()=>secErr,
+  async addSection(s){const{data,error}=await sb.from('sections').insert({name:s.name,year_level:s.year||null,teacher_id:s.tid||null}).select().single();
+   if(error){if(error.code==='23505')return false;throw error}
+   cache.sections.push(mapSec(data));cache.sections.sort((a,b)=>a.name.localeCompare(b.name));return true},
+  async removeSection(id){const{error}=await sb.from('sections').delete().eq('id',id);if(error)throw error;cache.sections=cache.sections.filter(s=>s.id!==id)},
   async setRole(id,role){const{error}=await sb.from('profiles').update({role}).eq('id',id);if(error)fail(error);cache.users.find(u=>u.id===id).role=role},
   addLog(l){const e={...l,id:crypto.randomUUID()};cache.log.unshift(e);wq(rq().concat([e]));flush().catch(()=>{})},
   async removeLog(ids){
