@@ -1,4 +1,4 @@
-/* Admin pages: dashboard, sections, attendance log, reports, monitor, SMS center, import, edit teacher */
+/* Admin pages: dashboard, sections, attendance log, reports, monitor, import, edit teacher */
 const I=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 const ICON={
  dash:I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
@@ -8,7 +8,6 @@ const ICON={
  list:I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
  chart:I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
  mon:I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/>'),
- msg:I('<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12Z"/>'),
  qr:I('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/>'),
  sheet:I('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M12 3v18"/>')};
 const YEARS=['1st Year','2nd Year','3rd Year','4th Year','5th Year'];
@@ -28,15 +27,14 @@ function parseCsv(t){return t.replace(/^﻿/,'').split(/\r?\n/).filter(x=>x.trim
  r.push(c.trim());return r})}
 
 /* create the admin-only pages */
-['a-dash','a-sec','a-log','a-rep','a-mon','a-sms'].forEach(id=>{const s=document.createElement('section');s.id=id;document.querySelector('main').appendChild(s)});
+['a-dash','a-sec','a-log','a-rep','a-mon'].forEach(id=>{const s=document.createElement('section');s.id=id;document.querySelector('main').appendChild(s)});
 
 function aRender(id,tick){id=id||cur;
  if(id==='a-dash')rDash();
  else if(id==='a-sec'&&!tick)rSec();
  else if(id==='a-log')rLogA();
  else if(id==='a-rep')rRep();
- else if(id==='a-mon')rMon();
- else if(id==='a-sms'&&!tick)rSms()}
+ else if(id==='a-mon')rMon();}
 
 /* ---------- dashboard ---------- */
 function lineChart(labels,vals){const W=520,H=190,p=30,mx=Math.max(1,...vals),x=i=>p+i*(W-2*p)/Math.max(1,vals.length-1),y=v=>H-26-(v/mx)*(H-56);
@@ -126,15 +124,6 @@ function rMon(){
  +(l?'<div class="mbig"><div class="mav'+(pop?' pop':'')+'">'+initial(l.name)+'</div><h2>'+esc(l.name)+'</h2><p>'+esc(l.no)+' · '+esc(l.sec||'No section')+'</p><div class="in">IN · '+tm(l.t)+'</div></div>':'<div class="mbig"><p>Waiting for the first tap…</p></div>')
  +'<div class="mlist">'+L.slice(0,6).map(x=>'<div class="rec"><span class="av">'+initial(x.name)+'</span><div><b>'+esc(x.name)+'</b><small>'+esc(x.sec||'No section')+'</small></div><em>'+tm(x.t)+'</em></div>').join('')+'</div>'}
 $('#a-mon').onclick=e=>{if(e.target.closest('#monFs')){const w=$('#monwrap');if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen();else toast('Full screen is not supported here.')}};
-
-/* ---------- SMS center (screens only: sending needs a gateway) ---------- */
-function rSms(){const S=DB.students(),names=[...new Set(S.map(s=>s.sec).filter(Boolean))].sort();
- $('#a-sms').innerHTML=ph('SMS Center','Notify parents about attendance')
- +'<div class="note">Sending is not connected. It needs an SMS gateway and a server function, and parent phone numbers are not stored yet. You can write and copy messages here.</div>'
- +'<div class="stats"><div class="stat"><small>Students</small><b>'+S.length+'</b></div><div class="stat"><small>Sent</small><b>0</b></div><div class="stat"><small>Failed</small><b>0</b></div><div class="stat"><small>Gateway</small><b style="font-size:16px">Not connected</b></div></div>'
- +'<div class="two"><div class="panel"><h3>Grade checklist</h3>'+(names.length?names.map(n=>'<label class="chk"><input type="checkbox" checked> '+esc(n)+' <small>('+S.filter(s=>s.sec===n).length+')</small></label>').join(''):'<div class="empty">No sections yet.</div>')+'</div>'
- +'<div class="panel"><h3>Direct section notification</h3><textarea id="smsT" rows="5" placeholder="Write a message…">Good day! Your child {name} was marked present today at {time}. - CCJE COSCA</textarea><div class="row"><button class="ghost" id="smsC">Copy message</button><button id="smsS" disabled>Send (not connected)</button></div></div></div>'}
-$('#a-sms').onclick=async e=>{if(e.target.id==='smsC'){try{await navigator.clipboard.writeText($('#smsT').value);toast('Message copied.',1)}catch(x){toast('Copy is blocked in this browser.')}}};
 
 /* ---------- admin: student search, section, import ---------- */
 $('#asr').oninput=()=>rStuAdmin();

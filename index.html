@@ -54,6 +54,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
  <section id="t-scan">
   <div class="hero"><img id="seal" class="seal" src="cosca-logo.jpg" alt="">
   <h2>Take attendance</h2><p id="hint">Choose how students check in.</p></div>
+  <label for="scanSec">Section to scan</label><select id="scanSec"></select>
   <div class="row"><button id="bNfc">Tap NFC card</button><button id="bQr" class="ghost">Scan QR code</button></div>
   <video id="vid" playsinline muted hidden></video>
   <h3>Enter ID by hand</h3>

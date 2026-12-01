@@ -1,9 +1,9 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const NAV={admin:[['a-dash','Dashboard','dash'],['a-tea','Teachers','users'],['a-sec','Sections','layers'],['a-stu','Students','book'],['a-log','Attendance','list'],['a-rep','Reports','chart'],['a-mon','Monitor','mon'],['a-sms','SMS','msg']],teacher:[['t-scan','Scan','qr'],['t-stu','Students','users'],['t-log','Log','list'],['t-sheet','Sheets','sheet']]};
-const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
-let cur='',me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
+const NAV={admin:[['a-dash','Dashboard','dash'],['a-tea','Teachers','users'],['a-sec','Sections','layers'],['a-stu','Students','book'],['a-log','Attendance','list'],['a-rep','Reports','chart'],['a-mon','Monitor','mon']],teacher:[['t-scan','Scan','qr'],['t-stu','Students','users'],['t-log','Log','list'],['t-sheet','Sheets','sheet']]};
+const HEAD=['Section','Date','Time','Student ID','Name','Method','Status'];
+let cur='',scanSec='',me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 
 let initErr='';
 addEventListener('error',e=>{const l=$('#lerr');if(l&&!me)l.textContent='App error: '+e.message+' (line '+e.lineno+'). Make sure ALL app files are updated.'});
@@ -26,7 +26,7 @@ function go(id){cur=id;
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
  {const nb=document.querySelector('nav button.on');if(nb&&nb.scrollIntoView)nb.scrollIntoView({inline:'center',block:'nearest'})}
  if(id!=='t-scan')stopQr();render();DB.reload().then(render,()=>{})}
-function render(){if(me.role==='admin'){rStuAdmin();rTeachers();aRender(cur)}else{rStuTeacher();rLog();rSheet()}}
+function render(){if(me.role==='admin'){rStuAdmin();rTeachers();aRender(cur)}else{rScanSec();rStuTeacher();rLog();rSheet()}}
 $('#bLogin').onclick=doLogin;$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#out').onclick=logout;
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('#dx').onclick=()=>$('#dlg').close();
@@ -95,16 +95,25 @@ $('#tStuList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const
  if(b.dataset.a==='qr')showQr(s)};
 
 /* ---------- teacher: scanning ---------- */
+const secList=()=>{const all=[...new Set(DB.sections().map(s=>s.name).concat(DB.students().map(s=>s.sec).filter(Boolean)))],mineS=DB.sections().filter(s=>s.tid===me.id).map(s=>s.name);
+ return(mineS.length?mineS:all).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}))};
+function rScanSec(){const sel=$('#scanSec'),L=secList();
+ if(!scanSec){try{scanSec=localStorage.getItem('scanSec_'+me.id)||''}catch(e){}}
+ if(!L.includes(scanSec))scanSec='';
+ sel.innerHTML='<option value="">'+(L.length?'Choose a section…':'No sections yet (all students)')+'</option>'+L.map(n=>'<option'+(n===scanSec?' selected':'')+'>'+esc(n)+'</option>').join('');sel.disabled=!L.length}
+$('#scanSec').onchange=()=>{scanSec=$('#scanSec').value;try{localStorage.setItem('scanSec_'+me.id,scanSec)}catch(e){}};
 function onId(id,method){id=String(id).trim();if(!id)return;
  if(linking){const o=DB.students().find(s=>s.uid===id&&s.id!==linking.id);
   if(o)toast('That card belongs to '+o.name);else{DB.updateStudent(linking.id,{uid:id});toast('Card linked to '+linking.name,1)}
   linking=null;$('#seal').classList.remove('live');$('#hint').textContent='Choose how students check in.';return}
  const s=DB.students().find(x=>x.uid===id||x.token===id||x.no===id);
  if(!s)return toast('Not in the database. Ask the admin to add this student.');
- const now=Date.now();
+ if(secList().length&&!scanSec)return toast('Choose the section you are scanning first.');
+ if(scanSec&&s.sec&&s.sec!==scanSec&&!confirm(s.name+' belongs to '+s.sec+'. Mark present in '+scanSec+' anyway?'))return;
+ const sec=scanSec||s.sec,now=Date.now();
  if(DB.log().find(l=>l.tid===me.id&&l.no===s.no&&now-l.t<60000))return toast(s.name+' was just marked.');
- DB.addLog({sid:s.id,t:now,no:s.no,name:s.name,sec:s.sec,method,tid:me.id,synced:false});
- $('#lastBox').innerHTML='<div class="card last"><b>'+esc(s.name)+' · Present</b><span>'+esc(s.sec||'')+' · '+fmt(now)+' · '+method+'</span></div>';
+ DB.addLog({sid:s.id,t:now,no:s.no,name:s.name,sec,method,tid:me.id,synced:false});
+ $('#lastBox').innerHTML='<div class="card last"><b>'+esc(s.name)+' · Present</b><span>'+esc(sec||'')+' · '+fmt(now)+' · '+method+'</span></div>';
  toast(s.name+' marked present',1);if(gtok&&me.sheetId)syncLog(true)}
 let nfcAbort=null;
 function stopNfc(){if(nfcAbort)nfcAbort.abort();nfcAbort=null;$('#seal').classList.remove('live')}
@@ -128,12 +137,12 @@ $('#bMan').onclick=()=>{onId($('#manual').value,'Manual');$('#manual').value=''}
 const mine=()=>DB.log().filter(l=>l.tid===me.id);
 function rLog(){const L=mine(),day=new Date().toDateString(),n=L.filter(l=>new Date(l.t).toDateString()===day).length;
  $('#sum').textContent=n+' present today · '+L.filter(l=>!l.synced).length+' not yet in Google Sheets';
- $('#logList').innerHTML=L.length?'<button id="bClrAll" class="ghost" style="width:100%;margin-bottom:10px">Remove all my logs</button>'+L.slice(0,100).map(l=>'<div class="card"><b>'+esc(l.name)+'<span class="pill'+(l.method==='QR'?' q':'')+'">'+l.method+'</span>'+(l.synced?'<span class="pill ok">In sheet</span>':'')+'</b><span>'+esc(l.no)+' · '+fmt(l.t)+'</span><div class="row"><button class="sm ghost" data-id="'+l.id+'">Remove</button></div></div>').join(''):'<div class="empty">No attendance yet. Scans appear here.</div>'}
+ $('#logList').innerHTML=L.length?'<button id="bClrAll" class="ghost" style="width:100%;margin-bottom:10px">Remove all my logs</button>'+L.slice(0,100).map(l=>'<div class="card"><b>'+esc(l.name)+'<span class="pill'+(l.method==='QR'?' q':'')+'">'+l.method+'</span>'+(l.synced?'<span class="pill ok">In sheet</span>':'')+'</b><span>'+esc(l.no)+(l.sec?' · '+esc(l.sec):'')+' · '+fmt(l.t)+'</span><div class="row"><button class="sm ghost" data-id="'+l.id+'">Remove</button></div></div>').join(''):'<div class="empty">No attendance yet. Scans appear here.</div>'}
 $('#logList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  const all=b.id==='bClrAll',ids=all?mine().map(l=>l.id):[b.dataset.id];
  if(!ids.length||!confirm(all?'Remove ALL '+ids.length+' attendance records from the database? This cannot be undone. Rows already in your Google Sheet stay there.':'Remove this attendance record? A row already in your Google Sheet stays there.'))return;
  try{await DB.removeLog(ids);rLog();toast('Removed.',1)}catch(err){toast(err.message||'Could not remove. Check your internet.')}};
-const rowOf=l=>{const t=new Date(l.t);return[t.toLocaleDateString(),t.toLocaleTimeString(),l.no,l.name,l.sec||'',l.method,'Present']};
+const rowOf=l=>{const t=new Date(l.t);return[l.sec||'No Section',t.toLocaleDateString(),t.toLocaleTimeString(),l.no,l.name,l.method,'Present']};
 $('#bCsv').onclick=async()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',csv=[HEAD].concat(mine().map(rowOf)).map(r=>r.map(q).join(',')).join('\n');
  try{await navigator.clipboard.writeText(csv);toast('CSV copied.',1)}catch(e){toast('Copy is blocked in this browser.')}};
 
@@ -146,24 +155,38 @@ function gAuth(){return new Promise((ok,no)=>{
 async function gapi(path,method,body){
  const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets'+path,{method:method||'GET',headers:{Authorization:'Bearer '+gtok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  if(r.status===401){gtok=null;throw new Error('Google session expired. Try again.')}
+ if(r.status===404||r.status===403)throw new Error('Google could not open your sheet. It may be deleted, or opened with a different Google account. Tap Disconnect, then connect again.');
  if(!r.ok)throw new Error('Google error '+r.status+'. Make sure the Sheets API is enabled.');
  return r.json()}
 const ensure=async()=>{if(!gtok)await gAuth()};
 async function connectSheet(){try{await gAuth();
- const s=await gapi('','POST',{properties:{title:'CCJE COSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}},{properties:{title:'Attendance'}}]});
- await gapi('/'+s.spreadsheetId+'/values/Attendance!A1?valueInputOption=RAW','PUT',{values:[HEAD]});
+ const s=await gapi('','POST',{properties:{title:'CCJE COSCA Attendance - '+me.name},sheets:[{properties:{title:'Roster'}}]});
  DB.setSheet(me.id,s.spreadsheetId);toast('Sheet created in your Google Drive.',1);rSheet()}catch(e){toast(e.message)}}
 async function sendRoster(){
  if(!me.sheetId){go('t-sheet');return toast('Connect Google Sheets first.')}
  try{await ensure();const id=me.sheetId;
   await gapi('/'+id+'/values/Roster!A:D:clear','POST',{});
-  const rows=[['Student ID','Name','Section','Card linked']].concat(DB.students().map(s=>[s.no,s.name,s.sec||'',s.uid?'Yes':'No']));
+  const by=(x,y)=>(x.sec||'~').localeCompare(y.sec||'~',undefined,{numeric:true,sensitivity:'base'})||x.name.localeCompare(y.name);
+  const rows=[['Section','Student ID','Name','Card linked']].concat(DB.students().slice().sort(by).map(s=>[s.sec||'No Section',s.no,s.name,s.uid?'Yes':'No']));
   await gapi('/'+id+'/values/Roster!A1?valueInputOption=USER_ENTERED','PUT',{values:rows});
   toast(rows.length-1+' students added to your sheet.',1)}catch(e){toast(e.message)}}
+const tabName=s=>String(s||'No Section').replace(/[\[\]*?\/\\:]/g,'-').trim().slice(0,99)||'No Section';
+const q1=t=>"'"+t.replace(/'/g,"''")+"'";
+async function ensureTabs(id,names){const m=await gapi('/'+id+'?fields=sheets.properties.title'),have=new Set((m.sheets||[]).map(s=>s.properties.title)),need=names.filter(n=>!have.has(n));
+ if(!need.length)return;
+ await gapi('/'+id+':batchUpdate','POST',{requests:need.map(title=>({addSheet:{properties:{title}}}))});
+ for(const n of need)await gapi('/'+id+'/values/'+encodeURIComponent(q1(n)+'!A1')+'?valueInputOption=RAW','PUT',{values:[HEAD]})}
+let syncing=false,again=false;
 async function syncLog(quiet){
+ if(syncing){again=true;return}
  const p=mine().filter(l=>!l.synced);if(!p.length){if(!quiet)toast('Everything is already in your sheet.',1);return}
- try{await ensure();await gapi('/'+me.sheetId+'/values/Attendance!A:G:append?valueInputOption=USER_ENTERED','POST',{values:p.map(rowOf)});
-  DB.markSynced(p.map(l=>l.id));rLog();rSheet();if(!quiet)toast(p.length+' records added to your sheet.',1)}catch(e){if(!quiet)toast(e.message)}}
+ syncing=true;
+ try{await ensure();const g={};p.forEach(l=>{const n=tabName(l.sec);(g[n]=g[n]||[]).push(l)});
+  await ensureTabs(me.sheetId,Object.keys(g));
+  for(const n of Object.keys(g)){await gapi('/'+me.sheetId+'/values/'+encodeURIComponent(q1(n)+'!A:G')+':append?valueInputOption=USER_ENTERED','POST',{values:g[n].map(rowOf)});DB.markSynced(g[n].map(l=>l.id))}
+  rLog();rSheet();if(!quiet)toast(p.length+' records added to your sheet (one tab per section).',1)}
+ catch(e){if(!quiet)toast(e.message)}
+ finally{syncing=false;if(again){again=false;syncLog(true)}}}
 function rSheet(){const n=mine().filter(l=>!l.synced).length;
  $('#sheetBox').innerHTML=me.sheetId
  ?'<div class="card last"><b>Connected</b><span>'+n+' records waiting to sync</span></div><button id="s1" style="width:100%;margin-bottom:10px">Add students to my sheet</button><button id="s2" class="ghost" style="width:100%;margin-bottom:10px">Sync attendance now</button><a class="btn" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/'+me.sheetId+'">Open my sheet</a><button id="s3" class="sm ghost">Disconnect</button>'

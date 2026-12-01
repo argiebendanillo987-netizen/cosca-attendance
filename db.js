@@ -10,8 +10,9 @@ const DB=(()=>{
  const mapU=p=>({id:p.id,name:p.full_name,email:p.email,role:p.role,sheetId:p.sheet_id||'',created:p.created_at||''});
  const mapSec=s=>({id:s.id,name:s.name,year:s.year_level||'',tid:s.teacher_id||''});
  const mapS=s=>({id:s.id,no:s.student_no,name:s.full_name,sec:s.section||'',uid:s.card_uid||'',token:s.qr_token});
- const mapL=a=>{const s=cache.students.find(x=>x.id===a.student_id)||{};return{id:a.id,sid:a.student_id,t:new Date(a.scanned_at).getTime(),no:s.no||'',name:s.name||'',sec:s.sec||'',method:a.method,tid:a.teacher_id,synced:a.synced_to_sheet}};
- const row=l=>({id:l.id,student_id:l.sid,teacher_id:l.tid,scanned_at:new Date(l.t).toISOString(),method:l.method,status:'Present',synced_to_sheet:!!l.synced});
+ const mapL=a=>{const s=cache.students.find(x=>x.id===a.student_id)||{};return{id:a.id,sid:a.student_id,t:new Date(a.scanned_at).getTime(),no:s.no||'',name:s.name||'',sec:a.section||s.sec||'',method:a.method,tid:a.teacher_id,synced:a.synced_to_sheet}};
+ let noSec=false;
+ const row=l=>{const r={id:l.id,student_id:l.sid,teacher_id:l.tid,scanned_at:new Date(l.t).toISOString(),method:l.method,status:'Present',synced_to_sheet:!!l.synced};if(!noSec)r.section=l.sec||null;return r};
  async function refresh(){
   try{
    const [p,s,a]=await Promise.all([
@@ -30,7 +31,8 @@ const DB=(()=>{
   }
  }
  async function flush(){const q=rq();if(!q.length||!navigator.onLine)return;
-  const{error}=await sb.from('attendance').upsert(q.map(row),{onConflict:'id'});
+  let{error}=await sb.from('attendance').upsert(q.map(row),{onConflict:'id'});
+  if(error&&!noSec&&/section/i.test(error.message||'')){noSec=true;({error}=await sb.from('attendance').upsert(q.map(row),{onConflict:'id'}))}
   if(!error)wq(rq().filter(x=>!q.some(y=>y.id===x.id)))}
  async function load(uid){
   await refresh();const u=cache.users.find(x=>x.id===uid);
