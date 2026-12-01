@@ -34,15 +34,20 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
  <div class="who"><small id="who"></small><button class="sm js-install" hidden>Install app</button><button class="sm ghost" id="out">Log out</button></div></header>
 <main>
  <section id="a-stu">
-  <h3>Add student</h3>
+  <div class="panel narrow"><h3 style="margin-top:0">Add student</h3>
   <input id="an" placeholder="Full name"><div class="row"><input id="ano" placeholder="Student number"><input id="asec" placeholder="QR number"></div>
+  <select id="asel"><option value="">Section (optional)</option></select>
   <button id="aAdd" style="width:100%">Add to database</button>
-  <h3 id="aCount">Students</h3><div id="aList"></div>
+  <button id="aImp" class="ghost" style="width:100%;margin-top:8px">Import students from CSV</button>
+  <small class="mute">CSV columns: name, student number, QR number, section</small></div>
+  <h3 id="aCount">Students</h3><input id="asr" placeholder="Search students"><div id="aList"></div>
  </section>
  <section id="a-tea">
-  <h3>Add teacher account</h3>
+  <div class="panel narrow"><h3 style="margin-top:0">Add teacher account</h3>
   <input id="tn" placeholder="Full name"><input id="te" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username (no email needed)"><input id="tp" type="password" placeholder="Password (6+ characters)">
   <button id="tAdd" style="width:100%">Create teacher account</button>
+  <button id="tImp" class="ghost" style="width:100%;margin-top:8px">Import teachers from CSV</button>
+  <small class="mute">CSV columns: name, username, password</small></div>
   <h3>Teachers</h3><div id="tList"></div>
  </section>
 
@@ -76,6 +81,10 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 
 <dialog id="ldlg"><b>Link NFC card</b><p>Hold a card to the back of the phone to link it to <b id="ln"></b>.</p><button id="lx" class="ghost">Cancel</button></dialog>
 <dialog id="qdlg"><b>Scan existing ID QR</b><p>Point the camera at the QR on the ID of <b id="qn"></b>.</p><video id="qvid" playsinline muted hidden style="width:100%;border-radius:8px"></video><button id="qx" class="ghost">Cancel</button></dialog>
+<input type="file" id="imp" accept=".csv,text/csv" hidden>
+<datalist id="mdl"></datalist>
+<dialog id="mdlg"><b>Manual entry</b><p>Mark a student present.</p><input id="mn" list="mdl" placeholder="Type name or student number" autocomplete="off"><div class="row"><button id="mx" class="ghost">Cancel</button><button id="mok">Mark present</button></div></dialog>
+<dialog id="edlg"><b>Edit teacher</b><p>Leave the password blank to keep it.</p><input id="en" placeholder="Full name"><input id="eu" placeholder="Username" autocapitalize="none" autocorrect="off" spellcheck="false"><input id="ep" type="password" placeholder="New password (optional)"><div class="row"><button id="ex" class="ghost">Cancel</button><button id="eok">Save</button></div></dialog>
 <dialog id="dlg"><b id="dn"></b><br><div id="qrbox"></div><br><button id="dx">Close</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
@@ -84,6 +93,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
 <script src="config.js"></script>
 <script src="db.js"></script>
 <script src="app.js"></script>
+<script src="admin.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
