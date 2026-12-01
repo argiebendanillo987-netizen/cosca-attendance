@@ -1,4 +1,4 @@
-heconst $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const NAV={admin:[['a-stu','Students'],['a-tea','Teachers']],teacher:[['t-scan','Scan'],['t-stu','Students'],['t-log','Log'],['t-sheet','Sheets']]};
