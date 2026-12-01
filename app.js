@@ -6,6 +6,7 @@ const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
 let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 
 let initErr='';
+addEventListener('error',e=>{const l=$('#lerr');if(l&&!me)l.textContent='App error: '+e.message+' (line '+e.lineno+'). Make sure ALL app files are updated.'});
 function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ok?3000:9000)}
 
 /* ---------- login / navigation ---------- */
@@ -64,7 +65,7 @@ async function qrLink(s){$('#qn').textContent=s.name;$('#qdlg').showModal();let 
   try{await DB.updateStudent(s.id,{uid:r})}catch(err){done=false;$('#qdlg').close();return toast(err.message||'Could not save the QR.')}
   $('#qdlg').close();rStuAdmin();toast('ID QR linked to '+s.name,1)});
  if(!ok)$('#qdlg').close()}
-$('#qx').onclick=()=>{stopQr();$('#qdlg').close()};
+if($('#qx'))$('#qx').onclick=()=>{stopQr();$('#qdlg').close()};
 
 /* ---------- admin: teachers ---------- */
 $('#tAdd').onclick=async()=>{const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
@@ -112,7 +113,7 @@ async function scanQr(v,cb){stopQr();
   else if(window.jsQR){cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),q=jsQR(d.data,d.width,d.height);r=q&&q.data}
   if(r)cb(r)},300);return true}
 const startQr=()=>scanQr($('#vid'),r=>{if(r!==lastQ){lastQ=r;onId(r,'QR');setTimeout(()=>lastQ='',3000)}});
-function stopQr(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#vid').hidden=true;$('#qvid').hidden=true}
+function stopQr(){clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#vid').hidden=true;const q=$('#qvid');if(q)q.hidden=true}
 $('#bNfc').onclick=()=>startNfc(id=>onId(id,'NFC'));$('#bQr').onclick=startQr;
 $('#bMan').onclick=()=>{onId($('#manual').value,'Manual');$('#manual').value=''};
 
