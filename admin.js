@@ -149,7 +149,7 @@ $('#eok').onclick=async()=>{if(!editing)return;const name=$('#en').value.trim(),
  if(/[^a-z0-9._-]/i.test(user.replace(/@.*$/,'')))return toast('Username can use letters, numbers, dot, dash and underscore only.');
  const oldU=String(editing.email||'').replace(DOMAIN,''),p={name,password:pw};if(user&&user!==oldU)p.email=user;
  $('#eok').disabled=true;
- try{const r=await DB.updateTeacher(editing.id,p);if(r.error)return toast(r.error+(p.email||p.password?' (Needs the admin-update-user function. See README.)':''));
+ try{const r=await DB.updateTeacher(editing.id,p);if(r.error)return toast(/failed to send|edge function|fetch/i.test(r.error)?'Changing a username or password needs the admin-update-user function, and it is not deployed in Supabase yet. See step 2 in README.txt. (Changing only the name works without it.)':r.error);
   $('#edlg').close();rTeachers();toast('Teacher updated.',1)}
  catch(e){toast('Could not save. Check your internet.')}finally{$('#eok').disabled=false}};
 
