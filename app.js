@@ -182,6 +182,6 @@ if(!('NDEFReader' in window)){
 if(isIOS&&!navigator.standalone){
  $('#login .card').insertAdjacentHTML('beforeend','<small class="mute" style="display:block;margin-top:10px">To install on iPhone: tap the Share button, then “Add to Home Screen”.</small>')}
 
-const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#0b5a14';
+const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#6d0f1b';
 
 (async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
