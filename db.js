@@ -1,5 +1,7 @@
 // Data layer on Supabase. Reads come from a local copy (so the app opens offline);
 // attendance is saved on the phone first and uploaded when there is internet.
+const DOMAIN='@cosca.app';
+const toEmail=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u.replace(/\s+/g,'')+DOMAIN};
 const DB=(()=>{
  let sb,me=null,cache={users:[],students:[],log:[]};
  const QK='csca.queue',SK='csca.snap';
@@ -43,11 +45,11 @@ const DB=(()=>{
    const{data}=await sb.auth.getSession();
    return data.session?load(data.session.user.id):null},
   async login(email,pw){
-   const{data,error}=await sb.auth.signInWithPassword({email,password:pw});
+   const{data,error}=await sb.auth.signInWithPassword({email:toEmail(email),password:pw});
    if(error)return{error:/invalid login/i.test(error.message)?'Wrong email or password.':error.message};
    return load(data.user.id)},
   async createTeacher(name,email,pw){
-   const{data,error}=await sb.functions.invoke('swift-task',{body:{name,email,password:pw}});
+   const{data,error}=await sb.functions.invoke('swift-task',{body:{name,email:toEmail(email),password:pw}});
    if(error){let m=error.message;try{const b=await error.context.json();if(b.error)m=b.error}catch(e){}return{error:m}}
    if(data&&data.error)return{error:data.error};
    await refresh();return{ok:true}},
