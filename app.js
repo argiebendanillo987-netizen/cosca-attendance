@@ -1,9 +1,9 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const NAV={admin:[['a-stu','Students'],['a-tea','Teachers']],teacher:[['t-scan','Scan'],['t-stu','Students'],['t-log','Log'],['t-sheet','Sheets']]};
+const NAV={admin:[['a-dash','Dashboard','dash'],['a-tea','Teachers','users'],['a-sec','Sections','layers'],['a-stu','Students','book'],['a-log','Attendance','list'],['a-rep','Reports','chart'],['a-mon','Monitor','mon'],['a-sms','SMS','msg']],teacher:[['t-scan','Scan','qr'],['t-stu','Students','users'],['t-log','Log','list'],['t-sheet','Sheets','sheet']]};
 const HEAD=['Date','Time','Student ID','Name','Section','Method','Status'];
-let me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
+let cur='',me=null,linking=null,stream=null,timer=null,lastQ='',gtok=null,gclient=null;
 
 let initErr='';
 addEventListener('error',e=>{const l=$('#lerr');if(l&&!me)l.textContent='App error: '+e.message+' (line '+e.lineno+'). Make sure ALL app files are updated.'});
@@ -18,13 +18,15 @@ async function doLogin(){
  catch(e){$('#lerr').textContent=initErr||('Error: '+((e&&e.message)||e))}}
 function enter(){
  $('#login').classList.remove('on');$('#app').hidden=false;$('#who').textContent=me.name+' · '+me.role;
- $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'">'+n[1]+'</button>').join('');go(NAV[me.role][0][0])}
-function logout(){stopQr();me=null;DB.logout();$('#app').hidden=true;$('#login').classList.add('on');$('#pw').value=''}
-function go(id){
+ document.body.classList.toggle('adm',me.role==='admin');
+ $('nav').innerHTML=NAV[me.role].map(n=>'<button data-t="'+n[0]+'" aria-label="'+n[1]+'">'+ICON[n[2]]+'<span>'+n[1]+'</span></button>').join('');go(NAV[me.role][0][0])}
+function logout(){stopQr();me=null;cur='';document.body.classList.remove('adm');DB.logout();$('#app').hidden=true;$('#login').classList.add('on');$('#pw').value=''}
+function go(id){cur=id;
  document.querySelectorAll('main section').forEach(e=>e.classList.toggle('on',e.id===id));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+ {const nb=document.querySelector('nav button.on');if(nb&&nb.scrollIntoView)nb.scrollIntoView({inline:'center',block:'nearest'})}
  if(id!=='t-scan')stopQr();render();DB.reload().then(render,()=>{})}
-function render(){if(me.role==='admin'){rStuAdmin();rTeachers()}else{rStuTeacher();rLog();rSheet()}}
+function render(){if(me.role==='admin'){rStuAdmin();rTeachers();aRender(cur)}else{rStuTeacher();rLog();rSheet()}}
 $('#bLogin').onclick=doLogin;$('#pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#out').onclick=logout;
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 $('#dx').onclick=()=>$('#dlg').close();
@@ -33,11 +35,13 @@ $('#dx').onclick=()=>$('#dlg').close();
 $('#aAdd').onclick=async()=>{
  const name=$('#an').value.trim(),no=$('#ano').value.trim();
  if(!name||!no)return toast('Enter a name and student number.');
- try{if(!await DB.addStudent({name,no,uid:$('#asec').value.trim()}))return toast('That student number or QR number already exists.')}
+ try{if(!await DB.addStudent({name,no,uid:$('#asec').value.trim(),sec:$('#asel').value}))return toast('That student number or QR number already exists.')}
  catch(e){return toast('Could not save: '+(e.message||e))}
- ['#an','#ano','#asec'].forEach(i=>$(i).value='');rStuAdmin();toast('Student saved to the database.',1)};
-function rStuAdmin(){const s=DB.students();$('#aCount').textContent='Students ('+s.length+')';
- $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · QR: '+esc(x.uid||'none')+'</span><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row"><button class="sm ghost" data-a="qrlink" data-id="'+x.id+'">Scan existing ID QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students yet. Add the first one above.</div>'}
+ ['#an','#ano','#asec','#asel'].forEach(i=>$(i).value='');rStuAdmin();toast('Student saved to the database.',1)};
+function rStuAdmin(){const all=DB.students(),q=($('#asr').value||'').toLowerCase(),s=all.filter(x=>(x.name+x.no+(x.sec||'')).toLowerCase().includes(q)),sc=DB.sections();
+ const sel=$('#asel'),v=sel.value;sel.innerHTML='<option value="">Section (optional)</option>'+sc.map(c=>'<option>'+esc(c.name)+'</option>').join('');sel.value=v;
+ $('#aCount').textContent='Students ('+all.length+')';
+ $('#aList').innerHTML=s.length?s.map(x=>'<div class="card"><b>'+esc(x.name)+(x.uid?'<span class="pill">Card linked</span>':'<span class="pill q">No card</span>')+'</b><span>'+esc(x.no)+' · QR: '+esc(x.uid||'none')+'</span><select data-id="'+x.id+'" aria-label="Section"><option value="">No section</option>'+sc.map(c=>'<option'+(c.name===x.sec?' selected':'')+'>'+esc(c.name)+'</option>').join('')+(x.sec&&!sc.some(c=>c.name===x.sec)?'<option selected>'+esc(x.sec)+'</option>':'')+'</select><div class="row"><button class="sm" data-a="link" data-id="'+x.id+'">'+(x.uid?'Replace card':'Link card')+'</button><button class="sm ghost" data-a="qr" data-id="'+x.id+'">QR</button></div><div class="row"><button class="sm ghost" data-a="qrlink" data-id="'+x.id+'">Scan existing ID QR</button></div><div class="row">'+(x.uid?'<button class="sm ghost" data-a="unlink" data-id="'+x.id+'">Unlink card</button>':'')+'<button class="sm ghost" data-a="del" data-id="'+x.id+'">Remove</button></div></div>').join(''):'<div class="empty">No students found.</div>'}
 $('#aList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=DB.students().find(x=>x.id===b.dataset.id),a=b.dataset.a;if(!s)return;
  try{
   if(a==='del'&&confirm('Remove '+s.name+' from the database?')){await DB.removeStudent(s.id);rStuAdmin()}
@@ -76,9 +80,11 @@ $('#tAdd').onclick=async()=>{const n=$('#tn').value.trim(),m=$('#te').value.trim
   ['#tn','#te','#tp'].forEach(i=>$(i).value='');rTeachers();toast('Teacher account created.',1)}
  catch(e){toast('Could not create the account. Check your internet.')}
  finally{$('#tAdd').disabled=false}};
+const uname=u=>String(u.email||'').replace(DOMAIN,'');
 function rTeachers(){const t=DB.users().filter(u=>u.role!=='admin');
- $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(String(u.email||'').replace(DOMAIN,''))+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Create one above.</div>'}
+ $('#tList').innerHTML=t.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Registered</th><th>Actions</th></tr></thead><tbody>'+t.map(u=>'<tr><td><b>'+esc(u.name||u.email)+'</b></td><td>'+esc(uname(u))+'</td><td><span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></td><td>'+(u.created?new Date(u.created).toLocaleDateString():'')+'</td><td class="ac"><button class="sm ghost" data-e="'+u.id+'">Edit</button> '+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No teacher accounts yet. Create one above.</div>'}
 $('#tList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.e){const u=DB.users().find(x=>x.id===b.dataset.e);if(u)editTeacher(u);return}
  try{await DB.setRole(b.dataset.id,b.dataset.r);rTeachers()}catch(err){toast(err.message||'Could not save.')}};
 
 /* ---------- teacher: class list ---------- */
@@ -184,4 +190,4 @@ if(isIOS&&!navigator.standalone){
 
 const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#6d0f1b';
 
-(async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
+addEventListener('DOMContentLoaded',async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}});
