@@ -12,7 +12,7 @@ function toast(m,ok){const t=$('#toast');t.textContent=m;t.className=ok?'ok':'';
 /* ---------- login / navigation ---------- */
 async function doLogin(){
  const em=$('#em').value.trim(),pw=$('#pw').value;
- if(!em||!pw){$('#lerr').textContent='Enter your email and password.';return}
+ if(!em||!pw){$('#lerr').textContent='Enter your username and password.';return}
  $('#lerr').textContent='';
  try{const r=await DB.login(em,pw);if(r.error){$('#lerr').textContent=r.error;return}me=r.user;enter()}
  catch(e){$('#lerr').textContent=initErr||('Error: '+((e&&e.message)||e))}}
@@ -69,14 +69,15 @@ if($('#qx'))$('#qx').onclick=()=>{stopQr();$('#qdlg').close()};
 
 /* ---------- admin: teachers ---------- */
 $('#tAdd').onclick=async()=>{const n=$('#tn').value.trim(),m=$('#te').value.trim(),p=$('#tp').value;
- if(!n||!m||p.length<6)return toast('Enter a name, an email and a password of 6+ characters.');
+ if(!n||!m||p.length<6)return toast('Enter a name, a username and a password of 6+ characters.');
+ if(/[^a-z0-9._-]/i.test(m))return toast('Username can use letters, numbers, dot, dash and underscore only.');
  $('#tAdd').disabled=true;
  try{const r=await DB.createTeacher(n,m,p);if(r.error)return toast(r.error);
   ['#tn','#te','#tp'].forEach(i=>$(i).value='');rTeachers();toast('Teacher account created.',1)}
  catch(e){toast('Could not create the account. Check your internet.')}
  finally{$('#tAdd').disabled=false}};
 function rTeachers(){const t=DB.users().filter(u=>u.role!=='admin');
- $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(u.email)+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Create one above.</div>'}
+ $('#tList').innerHTML=t.length?t.map(u=>'<div class="card"><b>'+esc(u.name||u.email)+'<span class="pill'+(u.role==='teacher'?' ok':' q')+'">'+(u.role==='teacher'?'Approved':u.role==='pending'?'Waiting':'Disabled')+'</span></b><span>'+esc(String(u.email||'').replace(DOMAIN,''))+'</span><div class="row">'+(u.role==='teacher'?'<button class="sm ghost" data-r="disabled" data-id="'+u.id+'">Disable</button>':'<button class="sm" data-r="teacher" data-id="'+u.id+'">'+(u.role==='pending'?'Approve':'Enable')+'</button>')+'</div></div>').join(''):'<div class="empty">No teacher accounts yet. Create one above.</div>'}
 $('#tList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  try{await DB.setRole(b.dataset.id,b.dataset.r);rTeachers()}catch(err){toast(err.message||'Could not save.')}};
 
@@ -181,6 +182,6 @@ if(!('NDEFReader' in window)){
 if(isIOS&&!navigator.standalone){
  $('#login .card').insertAdjacentHTML('beforeend','<small class="mute" style="display:block;margin-top:10px">To install on iPhone: tap the Share button, then “Add to Home Screen”.</small>')}
 
-const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#6d0f1b';
+const tcm=document.querySelector('meta[name=theme-color]');if(tcm)tcm.content='#0b5a14';
 
 (async()=>{try{const r=await DB.init();if(r&&r.user){me=r.user;enter()}}catch(e){initErr=(e&&e.message)||String(e);$('#lerr').textContent=initErr}})();
