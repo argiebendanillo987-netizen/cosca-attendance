@@ -2,10 +2,10 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CCJE COSCA</title>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#d4141c">
+<meta name="theme-color" content="#0b5a14">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="CCJE COSCA">
@@ -20,12 +20,12 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
  <div class="hero"><img class="seal" src="cosca-logo.jpg" alt="School seal">
  <h2>CCJE COSCA</h2><p>Attendance system · Dumaguete City</p></div>
  <div class="card" style="border-left-width:1px">
-  <label for="em">Email</label><input id="em" type="email" autocomplete="username" placeholder="name@school.edu">
+  <label for="em">Username</label><input id="em" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Username or email">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
-  <button id="bLogin" style="width:100%">Log in</button>
+  <button id="bLogin" style="width:100%">Login to portal</button>
   <p id="lerr" class="err" role="alert"></p>
   <button class="js-install ghost" style="width:100%;margin-bottom:8px" hidden>Install app on this phone</button>
-  <small class="mute">Log in your SIAS account.</small>
+  <small class="mute">Teachers: use the username the admin gave you.</small>
  </div>
 </section>
 
@@ -41,7 +41,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();win
  </section>
  <section id="a-tea">
   <h3>Add teacher account</h3>
-  <input id="tn" placeholder="Full name"><input id="te" type="email" placeholder="Email"><input id="tp" type="password" placeholder="Temporary password (6+ characters)">
+  <input id="tn" placeholder="Full name"><input id="te" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username (no email needed)"><input id="tp" type="password" placeholder="Password (6+ characters)">
   <button id="tAdd" style="width:100%">Create teacher account</button>
   <h3>Teachers</h3><div id="tList"></div>
  </section>
