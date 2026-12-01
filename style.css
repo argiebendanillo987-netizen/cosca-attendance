@@ -4,15 +4,15 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--black);color:var(--text);font:16px/1.5 Figtree,system-ui,sans-serif;max-width:520px;margin-inline:auto;min-height:100vh}
 header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:3px solid var(--red);background:linear-gradient(var(--panel),var(--black))}
-header img{width:46px;height:46px}
+header img{width:46px;height:46px;border-radius:50%;object-fit:cover}
 h1{font:700 18px/1.15 Figtree,system-ui,sans-serif;margin:0}
 header small{color:var(--mute);font-size:13px}
 main{padding:16px 16px 100px}
 section{display:none}section.on{display:block}
 .hero{text-align:center;padding:10px 0 4px}
-.seal{width:150px;height:150px;object-fit:contain}
+.seal{width:150px;height:150px;object-fit:cover;border-radius:50%}
 .seal.live{animation:glow 1.6s ease-in-out infinite}
-@keyframes glow{50%{filter:drop-shadow(0 0 12px rgba(106,27,122,.55))}}
+@keyframes glow{50%{box-shadow:0 0 0 4px rgba(106,27,122,.35),0 0 22px 8px rgba(106,27,122,.55)}}
 @media(prefers-reduced-motion:reduce){.seal.live{animation:none}}
 .hero h2{font:700 24px/1.15 Figtree,system-ui,sans-serif;margin:22px 0 4px}
 .hero p{color:var(--mute);margin:0 0 16px}
