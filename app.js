@@ -100,7 +100,7 @@ const secList=()=>{const all=[...new Set(DB.sections().map(s=>s.name).concat(DB.
 function rScanSec(){const sel=$('#scanSec'),L=secList();
  if(!scanSec){try{scanSec=localStorage.getItem('scanSec_'+me.id)||''}catch(e){}}
  if(!L.includes(scanSec))scanSec='';
- sel.innerHTML='<option value="">'+(L.length?'Choose a section…':'No sections yet (all students)')+'</option>'+L.map(n=>'<option'+(n===scanSec?' selected':'')+'>'+esc(n)+'</option>').join('');sel.disabled=!L.length}
+ sel.innerHTML='<option value="">'+(L.length?'Choose a section…':'No sections yet. Ask the admin to add them.')+'</option>'+L.map(n=>'<option'+(n===scanSec?' selected':'')+'>'+esc(n)+'</option>').join('');sel.disabled=!L.length}
 $('#scanSec').onchange=()=>{scanSec=$('#scanSec').value;try{localStorage.setItem('scanSec_'+me.id,scanSec)}catch(e){}};
 function onId(id,method){id=String(id).trim();if(!id)return;
  if(linking){const o=DB.students().find(s=>s.uid===id&&s.id!==linking.id);
