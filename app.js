@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s);
+heconst $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const NAV={admin:[['a-stu','Students'],['a-tea','Teachers']],teacher:[['t-scan','Scan'],['t-stu','Students'],['t-log','Log'],['t-sheet','Sheets']]};
@@ -104,7 +104,7 @@ async function startNfc(cb){
  if(!('NDEFReader' in window)){toast('NFC works only on Android phones with Chrome. Use a QR code or enter the ID by hand.');return false}
  try{stopNfc();nfcAbort=new AbortController();const r=new NDEFReader();await r.scan({signal:nfcAbort.signal});$('#seal').classList.add('live');$('#hint').textContent='Hold a card to the back of the phone.';r.onreading=e=>cb(e.serialNumber||'');return true}catch(e){toast('NFC could not start. Check that NFC is on.');return false}}
 async function scanQr(v,cb){stopQr();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){toast('Camera blocked. Allow camera access.');return false}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){const n=e&&e.name;toast(n==='NotAllowedError'||n==='SecurityError'?'Camera blocked. Allow camera for this site: tap the lock icon by the address bar > Permissions > Camera > Allow. If it still fails, check Android Settings > Apps > Chrome > Permissions > Camera.':n==='NotFoundError'?'No camera found on this device.':n==='NotReadableError'?'The camera is being used by another app. Close it and try again.':'Camera error: '+(n||e));return false}
  v.srcObject=stream;v.hidden=false;await v.play();
  const det='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
  timer=setInterval(async()=>{if(v.readyState<2)return;let r=null;
